@@ -1,0 +1,51 @@
+# Environments
+.venv/
+venv/
+env/
+
+# Credentials
+.env
+.env.*
+!.env.example
+.netrc
+*.pem
+*.key
+
+# Data and representations
+data/raw/*
+data/processed/*
+data/representations/*
+!data/**/.gitkeep
+
+# Model checkpoints
+checkpoints/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+
+# Results
+results/runs/*
+results/figures/*
+!results/**/.gitkeep
+
+# W&B
+wandb/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Notebooks
+.ipynb_checkpoints/
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/

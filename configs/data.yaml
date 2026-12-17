@@ -1,0 +1,7 @@
+dataset:
+  name: wakeman_henson
+  id: ds000117
+  version: 2.0.0  # OpenNeuro snapshot
+  root: ${paths.raw}/ds000117
+  subjects: all
+  modalities: [eeg, meg]

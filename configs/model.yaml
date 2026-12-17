@@ -1,0 +1,8 @@
+# Provisional: verify against universal_brain before extraction is implemented.
+model:
+  size: small  # universal_brain.SIZES: xtiny | tiny | small | base
+  revision: null  # Hugging Face Hub revision of the checkpoint
+  initialization: pretrained  # pretrained | random
+  layers: all
+  pooling: mean
+  batch_size: 4

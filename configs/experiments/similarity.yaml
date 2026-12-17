@@ -1,0 +1,5 @@
+experiment:
+  name: similarity
+  metrics: [rsa, cka]
+  features: [ubm_pretrained, ubm_random, baseline]
+  cross_layer: true

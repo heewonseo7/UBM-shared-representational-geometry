@@ -1,0 +1,7 @@
+experiment:
+  name: decoding
+  target: condition
+  train_modalities: [eeg, meg]
+  test_modalities: [eeg, meg]
+  features: [ubm_pretrained, ubm_random, baseline]
+  cv_folds: 5

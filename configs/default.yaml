@@ -1,0 +1,17 @@
+seed: 42
+device: auto  # auto | cpu | cuda | mps
+
+paths:
+  raw: data/raw
+  processed: data/processed
+  representations: data/representations
+  results: results
+  runs: ${paths.results}/runs
+  figures: ${paths.results}/figures
+
+wandb:
+  project: ubm-cross-modal
+  entity: null
+  mode: offline  # online | offline | disabled
+  group: null
+  tags: []
