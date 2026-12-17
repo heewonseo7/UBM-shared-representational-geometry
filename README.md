@@ -23,12 +23,12 @@ cd UBM-shared-representational-geometry
 bash scripts/setup.sh
 ```
 
-`setup.sh` installs dependencies (`uv sync`), creates `data/` and `results/` directories,
+`setup.sh` loads `.env` if present, installs dependencies (`uv sync`), creates the storage directories,
 shows the dataset size, and asks whether to download one subject, the full dataset, or nothing.
 It is safe to re-run. To install dependencies only, run `uv sync`.
 
 ```bash
-cp .env.example .env    # optional: W&B and path settings
+cp .env.example .env    # optional: storage, cache, and W&B settings
 uv run pytest
 uv run ruff check .
 ```
@@ -39,7 +39,7 @@ Weights are licensed CC BY-NC 4.0.
 ## Data
 
 [OpenNeuro ds000117](https://openneuro.org/datasets/ds000117/versions/2.0.0), pinned to
-version **2.0.0** (`configs/data/wakeman_henson.yaml`), stored as BIDS in `data/raw/ds000117/`.
+version **2.0.0** (`configs/data.yaml`), stored as BIDS in `<storage>/data/raw/ds000117/`.
 The `ses-meg` session (simultaneous MEG + EEG in `.fif`), stimuli, empty-room recordings, and
 root metadata are downloaded; the `ses-mri` session (anatomical and functional MRI) is excluded.
 Full download: ~79 GB; one subject: ~5 GB.
@@ -53,6 +53,47 @@ uv run scripts/download.py --summary         # what is on disk
 
 Downloads check free disk space first, skip files already complete, resume partial files,
 verify hashes and sizes, and can be re-run after an interruption.
+
+## Storage
+
+All paths in `configs/default.yaml` derive from `paths.storage`, which defaults to the repository
+root and can be set with the `UBM_STORAGE` environment variable (data, checkpoints, results).
+Individual paths can also be overridden, e.g. `paths.raw=/elsewhere/raw`. Relative paths resolve
+against the repository root.
+
+| Variable | Purpose |
+| --- | --- |
+| `UBM_STORAGE` | root for `data/`, `checkpoints/`, `results/` |
+| `HF_HOME` | Hugging Face cache (UBM checkpoints) |
+| `UV_CACHE_DIR`, `UV_LINK_MODE=copy` | uv package cache, e.g. outside a small home quota |
+
+## OSCAR (Brown HPC)
+
+Keep code in your home directory and large files in scratch. Scratch is purged under CCV policy
+and is not a backup.
+
+```bash
+cd ~
+git clone https://github.com/heewonseo7/UBM-shared-representational-geometry.git
+cd UBM-shared-representational-geometry
+command -v uv || { curl -LsSf https://astral.sh/uv/install.sh | sh; source ~/.local/bin/env; }
+
+cat >> ~/.bashrc <<'BASHRC'
+export UBM_STORAGE=$HOME/scratch/ubm-cross-modal
+export HF_HOME=$UBM_STORAGE/cache/huggingface
+export UV_CACHE_DIR=$UBM_STORAGE/cache/uv
+export UV_LINK_MODE=copy
+BASHRC
+source ~/.bashrc
+
+bash scripts/setup.sh                 # choose 3 (skip) to only install and create directories
+uv run scripts/download.py --all      # full EEG/MEG dataset (~79 GB) into $UBM_STORAGE
+```
+
+Run the full download inside `tmux` or `screen` (or an interactive job) so it survives
+disconnects; if interrupted, re-run the same command to resume. Use `wandb.mode=offline`
+on compute nodes without internet and `uv run wandb sync results/runs/wandb/offline-run-*`
+(under `$UBM_STORAGE`) from a login node.
 
 ## Configuration
 
@@ -73,7 +114,7 @@ Model parameters in `model.yaml` are provisional until extraction is implemented
 
 `tracking.init_wandb(cfg, name=..., group=...)` starts a run with the resolved config;
 log metrics with `run.log(...)` and figures with `tracking.log_figure(run, key, fig)`.
-The default mode is `offline` (logs in `results/runs/`). Set `wandb.mode=online|offline|disabled`
+The default mode is `offline` (logs in `<storage>/results/runs/`). Set `wandb.mode=online|offline|disabled`
 and `wandb.entity` via overrides, and put `WANDB_API_KEY` in `.env` (see `.env.example`)
 or run `uv run wandb login`. Raw recordings and representations are never uploaded.
 
@@ -92,6 +133,7 @@ notebooks/        exploration
 tests/            pytest suite
 data/             raw/, processed/, representations/ (git-ignored)
 results/          runs/, figures/ (git-ignored)
+checkpoints/      local model checkpoints (git-ignored)
 ```
 
 ## Dependencies

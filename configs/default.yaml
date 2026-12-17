@@ -1,11 +1,16 @@
 seed: 42
 device: auto  # auto | cpu | cuda | mps
 
+# Relative paths resolve against the repository root. Set UBM_STORAGE (e.g. a scratch
+# directory) to keep data, checkpoints, and results outside the repository.
 paths:
-  raw: data/raw
-  processed: data/processed
-  representations: data/representations
-  results: results
+  storage: ${oc.env:UBM_STORAGE,.}
+  data: ${paths.storage}/data
+  raw: ${paths.data}/raw
+  processed: ${paths.data}/processed
+  representations: ${paths.data}/representations
+  checkpoints: ${paths.storage}/checkpoints
+  results: ${paths.storage}/results
   runs: ${paths.results}/runs
   figures: ${paths.results}/figures
 

@@ -4,6 +4,10 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+if [[ -f .env ]]; then
+  set -a; source .env; set +a
+fi
+
 ok() { printf '✓ %s\n' "$1"; }
 fail() { printf '✗ %s\n' "$1" >&2; exit 1; }
 
@@ -14,8 +18,12 @@ ok "uv $(uv --version | awk '{print $2}') found"
 uv sync || fail "uv sync failed"
 ok "Dependencies installed"
 
-mkdir -p data/{raw,processed,representations} results/{runs,figures}
-ok "Data and results directories ready"
+uv run python -c "
+from ubm_cross_modal.config import create_dirs, load_config, resolve_path
+create_dirs(cfg := load_config())
+print('  storage:', resolve_path(cfg.paths.storage))
+" || fail "Could not create storage directories"
+ok "Data, checkpoint, and results directories ready"
 
 download() { uv run scripts/download.py "$@"; }
 

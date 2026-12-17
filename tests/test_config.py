@@ -1,4 +1,10 @@
-from ubm_cross_modal.config import load_config, load_config_from_cli
+from ubm_cross_modal.config import (
+    ROOT,
+    create_dirs,
+    load_config,
+    load_config_from_cli,
+    resolve_path,
+)
 from ubm_cross_modal.tracking import init_wandb
 
 
@@ -8,8 +14,16 @@ def test_load_config_merges_files_and_overrides():
     assert cfg.model.size == "base"
     assert cfg.dataset.id == "ds000117"
     assert cfg.dataset.version == "2.0.0"
-    assert cfg.dataset.root == "data/raw/ds000117"
+    assert resolve_path(cfg.dataset.root) == ROOT / "data/raw/ds000117"
     assert cfg.experiment.name == "similarity"
+
+
+def test_storage_from_environment(tmp_path, monkeypatch):
+    monkeypatch.setenv("UBM_STORAGE", str(tmp_path))
+    cfg = load_config()
+    assert resolve_path(cfg.dataset.root) == tmp_path / "data/raw/ds000117"
+    assert resolve_path(cfg.paths.checkpoints) == tmp_path / "checkpoints"
+    assert all(d.is_dir() and d.is_relative_to(tmp_path) for d in create_dirs(cfg))
 
 
 def test_all_experiment_configs_load():

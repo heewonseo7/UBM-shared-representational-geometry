@@ -9,7 +9,7 @@ import openneuro
 import requests
 from omegaconf import DictConfig
 
-from ubm_cross_modal.config import ROOT, load_config
+from ubm_cross_modal.config import load_config, resolve_path
 
 GRAPHQL_URL = "https://openneuro.org/crn/graphql"
 ROOT_PATTERNS = ["stimuli", "/*.json", "/*.tsv", "/README", "/CHANGES"]
@@ -20,8 +20,7 @@ DISK_MARGIN = 2 * 1024**3
 def dataset_from_config(cfg: DictConfig | None = None) -> tuple[str, str, Path]:
     """Return (OpenNeuro id, pinned version, absolute BIDS root)."""
     dataset = (cfg or load_config()).dataset
-    root = Path(dataset.root)
-    return dataset.id, str(dataset.version), root if root.is_absolute() else ROOT / root
+    return dataset.id, str(dataset.version), resolve_path(dataset.root)
 
 
 def fetch_manifest(dataset_id: str, version: str) -> dict[str, int]:

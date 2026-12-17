@@ -2,6 +2,8 @@ import wandb
 from matplotlib.figure import Figure
 from omegaconf import DictConfig, OmegaConf
 
+from ubm_cross_modal.config import resolve_path
+
 
 def init_wandb(cfg: DictConfig, name: str | None = None, group: str | None = None, **kwargs):
     """Start a W&B run in the configured mode (online, offline, or disabled) with the resolved config."""
@@ -12,7 +14,7 @@ def init_wandb(cfg: DictConfig, name: str | None = None, group: str | None = Non
         name=name,
         group=group or cfg.wandb.group,
         tags=list(cfg.wandb.tags),
-        dir=cfg.paths.runs,
+        dir=resolve_path(cfg.paths.runs),
         config=OmegaConf.to_container(cfg, resolve=True),
         **kwargs,
     )

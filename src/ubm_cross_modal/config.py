@@ -22,6 +22,19 @@ def load_config(
     return OmegaConf.merge(*configs)
 
 
+def resolve_path(path: str | Path) -> Path:
+    path = Path(path).expanduser()
+    return path if path.is_absolute() else (ROOT / path).resolve()
+
+
+def create_dirs(cfg: DictConfig) -> list[Path]:
+    keys = ("raw", "processed", "representations", "checkpoints", "runs", "figures")
+    dirs = [resolve_path(cfg.paths[key]) for key in keys]
+    for directory in dirs:
+        directory.mkdir(parents=True, exist_ok=True)
+    return dirs
+
+
 def load_config_from_cli(argv: Sequence[str] | None = None) -> DictConfig:
     """Load config from CLI args, e.g. `experiment=similarity model.size=base seed=1`."""
     args = list(sys.argv[1:] if argv is None else argv)
