@@ -80,9 +80,30 @@ def test_trial_table_ids_order_and_responses(trials):
 
 
 def test_trigger_samples_match_with_masked_buttons(trials):
-    out = pp.add_trigger_samples(trials, make_raw(trials))
+    out, extra = pp.add_trigger_samples(trials, make_raw(trials))
     assert (out["sample"] - out.trigger_sample == TRIGGER_LAG).all()
     assert out.trigger_lag_ms.iloc[0] == pytest.approx(TRIGGER_LAG / SFREQ * 1e3)
+    assert extra == []
+
+
+def test_trigger_glitches_are_skipped_and_reported(trials):
+    raw = make_raw(trials)
+    stim = raw._data[-1]
+    onset = trials["sample"].iloc[1] - TRIGGER_LAG
+    stim[onset + 100 : onset + 103] = 5  # offset glitch: code passes through another trial value
+    onset = trials["sample"].iloc[3] - TRIGGER_LAG
+    stim[onset - 1] = trials.value.iloc[3] - 1  # onset glitch one sample early
+    out, extra = pp.add_trigger_samples(trials, raw)
+    assert (out["sample"] - out.trigger_sample == TRIGGER_LAG).all()
+    assert extra == [{"sample": trials["sample"].iloc[1] - TRIGGER_LAG + 100, "value": 5}]
+
+
+def test_missing_trigger_raises(trials):
+    raw = make_raw(trials)
+    onset = trials["sample"].iloc[2] - TRIGGER_LAG
+    raw._data[-1, onset : onset + 100] = 0
+    with pytest.raises(ValueError, match="no STI101 trigger"):
+        pp.add_trigger_samples(trials, raw)
 
 
 def test_resampled_epochs_keep_timing_alignment_and_shape(trials, cfg):

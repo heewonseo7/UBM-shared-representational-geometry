@@ -54,18 +54,36 @@ def trial_table(events: pd.DataFrame) -> pd.DataFrame:
     return trials[TRIAL_COLUMNS].reset_index(drop=True)
 
 
-def add_trigger_samples(trials: pd.DataFrame, raw: mne.io.BaseRaw) -> pd.DataFrame:
-    """Hardware STI101 stimulus triggers (button bits masked), matched to trials in order."""
+def add_trigger_samples(
+    trials: pd.DataFrame, raw: mne.io.BaseRaw, max_lag: float = 0.1
+) -> tuple[pd.DataFrame, list[dict]]:
+    """Match each trial to the nearest same-value STI101 trigger (button bits masked).
+
+    Also returns the unmatched triggers: bit-skew glitches where the code passes through an
+    intermediate value at stimulus onset or offset (e.g. 13 -> 5 -> 0).
+    """
     triggers = mne.find_events(
         raw, "STI101", shortest_event=1, consecutive=True, uint_cast=True,
         mask=255, mask_type="and", verbose="error",
     )  # fmt: skip
     triggers = triggers[np.isin(triggers[:, 2], trials.value.unique())]
-    if len(triggers) != len(trials) or (triggers[:, 2] != trials.value.to_numpy()).any():
-        raise ValueError(f"{len(triggers)} STI101 triggers do not match {len(trials)} trials")
-    trigger_sample = triggers[:, 0] - raw.first_samp
+    samples = triggers[:, 0] - raw.first_samp
+    matched = []
+    for sample, value in zip(trials["sample"], trials.value, strict=True):
+        gap = np.where(triggers[:, 2] == value, np.abs(samples - sample), np.inf)
+        i = int(gap.argmin())
+        if gap[i] > max_lag * raw.info["sfreq"]:
+            raise ValueError(f"no STI101 trigger within {max_lag} s of trial sample {sample}")
+        matched.append(i)
+    if len(set(matched)) != len(matched):
+        raise ValueError("an STI101 trigger matches more than one trial")
+    extra = [
+        {"sample": int(samples[i]), "value": int(triggers[i, 2])}
+        for i in sorted(set(range(len(triggers))) - set(matched))
+    ]
+    trigger_sample = samples[matched]
     lag_ms = (trials["sample"] - trigger_sample) / raw.info["sfreq"] * 1e3
-    return trials.assign(trigger_sample=trigger_sample, trigger_lag_ms=lag_ms)
+    return trials.assign(trigger_sample=trigger_sample, trigger_lag_ms=lag_ms), extra
 
 
 def events_array(trials: pd.DataFrame, raw: mne.io.BaseRaw) -> np.ndarray:
@@ -301,7 +319,9 @@ def preprocess_recording(subject: str, run: int, cfg: DictConfig, root: Path | N
     p = cfg.preprocessing
     root = root or ds.bids_root(cfg)
     raw = ds.load_raw(subject, run, root).load_data()
-    trials = add_trigger_samples(trial_table(ds.load_events(subject, run, root)), raw)
+    trials, extra_triggers = add_trigger_samples(
+        trial_table(ds.load_events(subject, run, root)), raw
+    )
     edge = highpass_edge(raw.info["sfreq"], p.l_freq, p.h_freq)
     trials = add_edge_flags(trials, raw.times[-1], edge, p.epochs)
     calibration, cross_talk = calibration_files(subject, run, root)
@@ -343,6 +363,7 @@ def preprocess_recording(subject: str, run: int, cfg: DictConfig, root: Path | N
         "event_timing_error_s": max(
             event_timing_error(e, raw.first_samp) for e in (epochs_eeg, epochs_meg)
         ),
+        "extra_triggers": extra_triggers,
         "n_trials": len(trials),
         "n_valid": {k: int(trials[f"valid_{k}"].sum()) for k in ("eeg", "meg", "pair")},
         "versions": {
