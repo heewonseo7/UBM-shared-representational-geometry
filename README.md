@@ -81,8 +81,10 @@ grep -h "FAILED\|all runs complete" logs/preprocess_sub_<jobid>_*.log
 ls $UBM_STORAGE/data/processed/conventional/sub-*/*_provenance.json | wc -l   # 96 when done
 ```
 
-Each run's `*_provenance.json` records bad channels, rank and valid trial counts;
-`*_trials.tsv` holds per-trial flags. Outputs total ~20 GB.
+Each run's `*_provenance.json` records bad channels, rank, valid trial counts and
+`extra_triggers`: STI101 glitches (a trigger code passing through an intermediate value at
+stimulus onset or offset) that match no trial and are skipped; five runs of sub-02, 05 and 06
+have one each. `*_trials.tsv` holds per-trial flags. Outputs total ~20 GB.
 
 ## Notebooks
 
