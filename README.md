@@ -73,6 +73,74 @@ job, using this environment's kernel:
 uv run python -m ipykernel install --user --name ubm-cross-modal
 ```
 
+## Preprocessing the full dataset
+
+Conventional preprocessing covers 16 subjects × 6 runs = 96 recordings. One recording takes
+about 12–15 minutes and peaks at about 7 GB of memory. `scripts/preprocess_subject.sbatch`
+processes all six runs of one subject in a single job (4 CPUs, 16 GB, 3 hours). It skips
+runs whose `*_provenance.json` already exists, so resubmitting it is safe. If a run fails, it
+continues with the remaining runs and exits non-zero at the end.
+
+1. Prepare the environment (from the repository root, on a login node):
+
+   ```bash
+   echo $UBM_STORAGE                      # must be set; see Setup
+   uv sync --frozen
+   uv run scripts/download.py --summary   # all subjects downloaded
+   ```
+
+2. Optionally, pilot one subject and check its log:
+
+   ```bash
+   sbatch scripts/preprocess_subject.sbatch 02
+   ```
+
+   `logs/preprocess_sub_<jobid>_*.log` should show `=== sub-02 run-N: done` for each run and
+   end with `sub-02: all runs complete`.
+
+3. Submit all subjects, either as one job array (16 parallel tasks, ~1.5 hours in total;
+   add `%4` to cap concurrency, e.g. `--array=1-16%4`) or as separate jobs:
+
+   ```bash
+   sbatch --array=1-16 scripts/preprocess_subject.sbatch
+   # or
+   for s in $(seq -w 1 16); do sbatch scripts/preprocess_subject.sbatch $s; done
+   ```
+
+   Config overrides go at the end, e.g.
+   `sbatch --array=1-16 scripts/preprocess_subject.sbatch preprocessing.eeg_reference=original`.
+
+4. Check progress (run once when needed; do not poll in a loop):
+
+   ```bash
+   squeue --me
+   sacct -j <jobid> --format=JobID,State,Elapsed,MaxRSS
+   grep -h "FAILED\|all runs complete" logs/preprocess_sub_<jobid>_*.log
+   ```
+
+5. Verify that all 96 recordings are done:
+
+   ```bash
+   ls $UBM_STORAGE/data/processed/conventional/sub-*/*_provenance.json | wc -l   # expect 96
+   for s in $(seq -w 1 16); do
+     echo "sub-$s: $(ls $UBM_STORAGE/data/processed/conventional/sub-$s/*_provenance.json 2>/dev/null | wc -l)/6"
+   done
+   ```
+
+6. Resubmit any subject with missing runs; completed runs are skipped. Raise limits if a job
+   ran out of time or memory:
+
+   ```bash
+   sbatch scripts/preprocess_subject.sbatch 07
+   sbatch --time=04:00:00 --mem=24G scripts/preprocess_subject.sbatch 07
+   ```
+
+7. Review quality: each run's `*_provenance.json` records bad channels, rank and valid trial
+   counts, and `*_trials.tsv` holds per-trial flags.
+
+Outputs total about 20 GB (about 225 MB per run) under
+`$UBM_STORAGE/data/processed/conventional/sub-XX/`.
+
 ## Data
 
 [OpenNeuro ds000117](https://openneuro.org/datasets/ds000117/versions/2.0.0), pinned to
