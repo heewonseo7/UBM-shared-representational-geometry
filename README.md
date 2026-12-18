@@ -86,6 +86,61 @@ Each run's `*_provenance.json` records bad channels, rank, valid trial counts an
 stimulus onset or offset) that match no trial and are skipped; five runs of sub-02, 05 and 06
 have one each. `*_trials.tsv` holds per-trial flags. Outputs total ~20 GB.
 
+## Experiments
+
+UBM representations come from the raw recordings through the model's own preprocessing
+(`universal_brain.load_processor`: 200 Hz, 0.1–75 Hz, 50/60 Hz notches, per-channel robust
+scaling over the recording, ±20 clipping, recorded EEG reference), independent of the
+conventional pipeline. Parameters are in `configs/experiments.yaml`.
+
+```bash
+sbatch --array=1-16%2 scripts/extract.sbatch   # GPU: representations + conventional features
+sbatch --array=1-16 scripts/analyze.sbatch     # CPU: decoding, motor control, RSA per subject
+sbatch scripts/run_notebook.sbatch notebooks/04_results.ipynb   # scores, tests, figures
+```
+
+Both jobs skip finished outputs, so resubmitting resumes. Extraction takes ~20 minutes per subject.
+
+- **Models:** UBM Base, pretrained, and randomly initialized with seeds 0–2. The EEG and MEG
+  encoders of a model share its transformer and differ only in their input layers (a random
+  model is built once with both input layers so that its transformer is shared too).
+- **Representations:** windows of 0.5, 1, 2, 4 and 8 s from stimulus onset (`onset` of
+  `events.tsv`, which includes the 34 ms projector delay), cut from the input before encoding.
+  Tokens are averaged over channels and 0.5-s patches after the input embedding (layer 0) and
+  each of the 12 blocks (layers 1–12, before the final norm); register tokens are left out.
+  Stored per model and run in `$UBM_STORAGE/data/representations/ubm-base/`.
+- **Conventional features:** the conventional epochs (0–1 s), averaged in 20-ms bins per
+  sensor, bad EEG channels interpolated. EEG and MEG sensors share no coordinate space, so
+  conventional features are decoded within modality only (RSA compares them as RDMs).
+- **Trials:** paired-valid trials of the conventional preprocessing whose 8-s window fits in
+  the recording, the same for every model, window and modality.
+- **Decoding:** category (famous, unfamiliar, scrambled; chance 1/3) within subject, by
+  standardization and L2 logistic regression whose strength is chosen by inner folds of the
+  training data. Five outer folds, stratified and grouped by stimulus image (both
+  presentations, and EEG and MEG of a trial, are always in the same partition), are shared by
+  all models, layers, windows and modalities. Cross-modal decoders are applied unchanged
+  (`raw`) or after standardizing the test modality with its own training-fold statistics,
+  without labels (`aligned`).
+- **Fixed in advance:** the 1-s window (shorter than the 2.96–3.39 s onset asynchrony) and
+  layer 12 for experiments 1, 2, 4 and 6; all layers and windows are reported.
+- **Window length (5):** 4- and 8-s windows contain the next stimuli, which share the current
+  category on 48% of trials (immediate repetitions). Predictions are split by whether the next
+  stimulus has the same category; a gap that appears only for long windows is contamination.
+- **Motor control (6):** trials with one press at least 0.1 s after the 0.5-s pre-response
+  window (more than half the native low-pass FIR, 88 ms), decoded from 0.5, 1 and 2-s windows
+  on the same trials and folds; response time alone is a reference decoder.
+- **RSA (7):** correlation-distance RDMs, EEG against MEG by Spearman, for every pair of layers;
+  on the same trials, across the two presentations of each image (stimulus-driven only), and
+  against 200 shuffles of the MEG items.
+- **Statistics:** balanced accuracy and macro F1 per subject; means with t-based 95% CIs over
+  subjects; Wilcoxon signed-rank tests, Holm-corrected within each experiment.
+
+**Pretraining overlap:** `Ds000117` is in UBM's MEG pretraining corpus (`configs/meg.yaml` of
+`universal-brain`, extended set, not held out), and the released checkpoints were trained on
+the extended set, so the MEG recordings (not their labels) may have been seen in
+self-supervised pretraining; the EEG of ds000117 is not in the EEG corpus. The model card does
+not list the studies of the 61k-hour subset used for v0.1.
+
 ## Notebooks
 
 Run a notebook as a job with `sbatch scripts/run_notebook.sbatch notebooks/02_preprocessing.ipynb`.
@@ -97,8 +152,9 @@ uv run python -m ipykernel install --user --name ubm-cross-modal
 
 ## Configuration and storage
 
-`configs/default.yaml` (paths, seed, W&B) and `configs/data.yaml` (dataset, preprocessing) are
-merged with OmegaConf, then dotlist overrides. Preprocessing parameters are provisional.
+`configs/default.yaml` (paths, seed, W&B), `configs/data.yaml` (dataset, preprocessing) and
+`configs/experiments.yaml` (UBM, features, analysis) are merged with OmegaConf, then dotlist
+overrides. Preprocessing parameters are provisional.
 
 ```python
 from ubm_cross_modal.config import load_config
@@ -113,9 +169,11 @@ can be overridden individually, e.g. `paths.raw=/elsewhere/raw`.
 $UBM_STORAGE/
   data/raw/ds000117/                   BIDS dataset (read-only)
   data/processed/conventional/sub-XX/  preprocessed recordings, epochs, trial tables, provenance
-  data/representations/                model representations
+  data/representations/                UBM representations, conventional features
   checkpoints/                         model checkpoints
-  results/runs/, results/figures/      W&B runs and figures
+  results/experiments/sub-XX/          per-subject predictions, RSA (parquet)
+  results/summary/, results/figures/   summary tables and tests, figures
+  results/runs/                        W&B runs
   cache/                               Hugging Face and uv caches
 ```
 
@@ -139,13 +197,19 @@ uv run ruff check . && uv run ruff format --check src tests scripts
 ```
 
 ```text
-configs/             default.yaml, data.yaml
+configs/             default.yaml, data.yaml, experiments.yaml
 src/ubm_cross_modal/
   config.py          config loading and storage paths
   tracking.py        W&B setup
   data/              download, dataset loading, conventional preprocessing
-scripts/             setup.sh, download.py, preprocess.py, *.sbatch
-notebooks/           01_dataset, 02_preprocessing
+  representations.py UBM inputs, encoders and layer-wise pooling; conventional features
+  decoding.py        grouped folds, logistic regression, within/cross-modal predictions
+  rsa.py             RDMs, EEG/MEG RSA, controls
+  experiments.py     per-subject runs of the experiments, collection
+  stats.py           subject-level CIs and tests
+  figures.py         experiment figures
+scripts/             setup.sh, download.py, preprocess.py, extract.py, analyze.py, *.sbatch
+notebooks/           01_dataset, 02_preprocessing, 03_ubm_validation, 04_results
 tests/               pytest suite
 logs/                Slurm logs (git-ignored)
 ```
@@ -153,7 +217,7 @@ logs/                Slurm logs (git-ignored)
 ## Status
 
 Implemented: environment, configuration, W&B setup, dataset download and loading, dataset
-exploration, and conventional EEG/MEG preprocessing.
+exploration, conventional EEG/MEG preprocessing, UBM representation extraction, and the seven
+experiments (decoding, baselines, window and motor controls, RSA) with statistics and figures.
 
-Not yet implemented: UBM-native preprocessing and representation extraction, baselines,
-RSA/CKA, decoding, controls and statistics.
+Not yet implemented: CKA.

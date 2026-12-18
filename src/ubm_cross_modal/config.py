@@ -8,8 +8,9 @@ CONFIG_DIR = ROOT / "configs"
 
 
 def load_config(overrides: Sequence[str] | None = None) -> DictConfig:
-    """Merge default.yaml and data.yaml with dotlist overrides (e.g. "seed=1")."""
-    configs = [OmegaConf.load(CONFIG_DIR / name) for name in ("default.yaml", "data.yaml")]
+    """Merge default.yaml, data.yaml and experiments.yaml with dotlist overrides (e.g. "seed=1")."""
+    names = ("default.yaml", "data.yaml", "experiments.yaml")
+    configs = [OmegaConf.load(CONFIG_DIR / name) for name in names]
     configs.append(OmegaConf.from_dotlist(list(overrides or [])))
     return OmegaConf.merge(*configs)
 

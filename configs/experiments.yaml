@@ -1,0 +1,25 @@
+# UBM representations, conventional features, and the seven experiments.
+ubm:
+  model: base  # released size: xtiny | tiny | small | base
+  random_seeds: [0, 1, 2]  # randomly initialized UBM, one model per seed
+  durations: [0.5, 1.0, 2.0, 4.0, 8.0]  # windows from stimulus onset, s (0.5-s tokens)
+  output: ${paths.representations}
+
+features:  # conventional baseline: conventional epochs, sensor x time bins
+  durations: [0.5, 1.0]  # the conventional epochs end at 1 s
+  bin: 0.02  # s
+
+analysis:
+  output: ${paths.results}/experiments
+  figures: ${paths.figures}
+  main_duration: 1.0  # s; shorter than the 2.96-3.39 s stimulus onset asynchrony
+  main_layer: 12  # last block, fixed in advance for experiments 1, 2, 4 and 6
+  n_folds: 5  # outer folds, grouped by stimulus image
+  inner_folds: 3  # regularization selected within the training folds
+  alphas: [1.0e-1, 1.0, 1.0e1, 1.0e2, 1.0e3, 1.0e4]  # L2 strength (1 / C)
+  max_iter: 2000
+  motor:
+    windows: [0.5, 1.0, 2.0]  # s from stimulus onset; 0.5 s is the pre-response window
+    margin: 0.1  # s between window end and response: > half the 0.1-75 Hz FIR (88 ms)
+  rsa:
+    n_permutations: 200
