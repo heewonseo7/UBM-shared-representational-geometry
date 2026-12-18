@@ -15,7 +15,7 @@ def summarize(df: pd.DataFrame, value: str, by: list[str]) -> pd.DataFrame:
             {"mean": x.mean(), "ci_low": x.mean() - half, "ci_high": x.mean() + half, "n": len(x)}
         )
 
-    return df.groupby(by, observed=True)[value].apply(ci).unstack().reset_index()
+    return df.groupby(by, observed=True, dropna=False)[value].apply(ci).unstack().reset_index()
 
 
 def holm(p: np.ndarray) -> np.ndarray:

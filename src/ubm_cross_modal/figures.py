@@ -40,7 +40,7 @@ def pair_label(train: str, test: str) -> str:
 def save(fig: Figure, folder: Path, name: str) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     for suffix in (".pdf", ".png"):
-        fig.savefig(folder / f"{name}{suffix}")
+        fig.savefig(folder / f"{name}{suffix}", bbox_inches="tight")
 
 
 def _band(ax, df, x, value, color, label, style="-"):
@@ -107,7 +107,7 @@ def layers(scores: pd.DataFrame, metric: str = "balanced_accuracy") -> Figure:
             _chance(ax)
             ax.set(title=pair_label(train, test), xlabel="layer")
         axes[0].set_ylabel(metric.replace("_", " "))
-        axes[2].legend(frameon=False)
+        axes[1].legend(frameon=False, loc="lower right", fontsize=6)
     return fig
 
 
@@ -249,7 +249,7 @@ def rsa_cross_layer(matrices: pd.DataFrame) -> Figure:
     models = ("pretrained", "random")
     with plt.rc_context(STYLE):
         fig, axes = plt.subplots(
-            len(models), len(controls), figsize=(5.0, 4.6), constrained_layout=True
+            len(models), len(controls), figsize=(6.4, 4.8), constrained_layout=True
         )
         for row, model in enumerate(models):
             for col, control in enumerate(controls):

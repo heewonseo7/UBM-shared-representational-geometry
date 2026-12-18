@@ -140,9 +140,10 @@ def window_subsets(predictions: pd.DataFrame, trials: pd.DataFrame) -> pd.DataFr
     category as the trial ("concordant") or another ("discordant")."""
     info = trials.set_index("trial_id")[["next_category", "next_onset", "category"]]
     out = predictions.join(info, on="trial_id")
+    known = out.next_category.notna()
     same = out.next_category == out.category
     out["neighbor"] = np.select(
-        [out.next_category.isna(), same, ~same], ["none", "concordant", "discordant"]
+        [known & same, known & ~same], ["concordant", "discordant"], default="none"
     )
     out["neighbor_in_window"] = out.next_onset < out.duration
     return out
