@@ -10,24 +10,31 @@ env/
 .netrc
 *.pem
 *.key
+.claude/settings.local.json
 
-# Data and representations
-data/raw/*
-data/processed/*
-data/representations/*
-!data/**/.gitkeep
+# Storage when UBM_STORAGE is unset (data, checkpoints, results, caches)
+/data/
+/checkpoints/
+/results/
+/cache/
 
-# Model checkpoints
-checkpoints/
+# Large or generated artifacts
+*.fif
+*.fif.gz
+*.npy
+*.npz
+*.h5
+*.hdf5
+*.zarr/
 *.pt
 *.pth
 *.ckpt
 *.safetensors
 
-# Results
-results/runs/*
-results/figures/*
-!results/**/.gitkeep
+# Slurm logs
+logs/*
+!logs/.gitkeep
+slurm-*.out
 
 # W&B
 wandb/

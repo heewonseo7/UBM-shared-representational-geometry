@@ -13,67 +13,21 @@ Using the simultaneous EEG/MEG recordings of
 - Within- and cross-modality decoding.
 - Stimulus-driven representational alignment.
 
-## Setup
+## Workflow
+
+Development happens on Brown's OSCAR cluster:
+
+- Reusable code lives in `src/ubm_cross_modal/`.
+- Notebooks are for exploration, validation and interpretation.
+- Heavy computation runs as Slurm jobs through thin scripts in `scripts/`.
+- Code stays in the repository. Data, processed recordings, representations, checkpoints, caches
+  and results live under `$UBM_STORAGE` on scratch.
+
+## Setup on OSCAR
 
 Requires [uv](https://docs.astral.sh/uv/). UBM requires Python ≥ 3.12 (pinned in `.python-version`).
 
 ```bash
-git clone https://github.com/heewonseo7/UBM-shared-representational-geometry.git
-cd UBM-shared-representational-geometry
-bash scripts/setup.sh
-```
-
-`setup.sh` loads `.env` if present, installs dependencies (`uv sync`), creates the storage directories,
-shows the dataset size, and asks whether to download one subject, the full dataset, or nothing.
-It is safe to re-run. To install dependencies only, run `uv sync`.
-
-```bash
-cp .env.example .env    # optional: storage, cache, and W&B settings
-uv run pytest
-uv run ruff check .
-```
-
-UBM checkpoints download from the Hugging Face Hub on first use (no login required).
-Weights are licensed CC BY-NC 4.0.
-
-## Data
-
-[OpenNeuro ds000117](https://openneuro.org/datasets/ds000117/versions/2.0.0), pinned to
-version **2.0.0** (`configs/data.yaml`), stored as BIDS in `<storage>/data/raw/ds000117/`.
-The `ses-meg` session (simultaneous MEG + EEG in `.fif`), stimuli, empty-room recordings, and
-root metadata are downloaded; the `ses-mri` session (anatomical and functional MRI) is excluded.
-Full download: ~79 GB; one subject: ~5 GB.
-
-```bash
-uv run scripts/download.py --info            # sizes, source, free space
-uv run scripts/download.py --subjects 01 02  # selected subjects
-uv run scripts/download.py --all             # all subjects + empty-room
-uv run scripts/download.py --summary         # what is on disk
-```
-
-Downloads check free disk space first, skip files already complete, resume partial files,
-verify hashes and sizes, and can be re-run after an interruption.
-
-## Storage
-
-All paths in `configs/default.yaml` derive from `paths.storage`, which defaults to the repository
-root and can be set with the `UBM_STORAGE` environment variable (data, checkpoints, results).
-Individual paths can also be overridden, e.g. `paths.raw=/elsewhere/raw`. Relative paths resolve
-against the repository root.
-
-| Variable | Purpose |
-| --- | --- |
-| `UBM_STORAGE` | root for `data/`, `checkpoints/`, `results/` |
-| `HF_HOME` | Hugging Face cache (UBM checkpoints) |
-| `UV_CACHE_DIR`, `UV_LINK_MODE=copy` | uv package cache, e.g. outside a small home quota |
-
-## OSCAR (Brown HPC)
-
-Keep code in your home directory and large files in scratch. Scratch is purged under CCV policy
-and is not a backup.
-
-```bash
-cd ~
 git clone https://github.com/heewonseo7/UBM-shared-representational-geometry.git
 cd UBM-shared-representational-geometry
 command -v uv || { curl -LsSf https://astral.sh/uv/install.sh | sh; source ~/.local/bin/env; }
@@ -86,76 +40,126 @@ export UV_LINK_MODE=copy
 BASHRC
 source ~/.bashrc
 
-bash scripts/setup.sh                 # choose 3 (skip) to only install and create directories
+bash scripts/setup.sh                 # installs dependencies, creates storage directories
 uv run scripts/download.py --all      # full EEG/MEG dataset (~79 GB) into $UBM_STORAGE
 ```
 
-Run the full download inside `tmux` or `screen` (or an interactive job) so it survives
-disconnects; if interrupted, re-run the same command to resume. Use `wandb.mode=offline`
-on compute nodes without internet and `uv run wandb sync results/runs/wandb/offline-run-*`
-(under `$UBM_STORAGE`) from a login node.
+Set the variables in `~/.bashrc` so that Slurm jobs and notebooks see them. Scratch is purged
+under CCV policy and is not a backup; everything stored there can be regenerated.
+
+`setup.sh` runs `uv sync`, creates the storage directories, shows the dataset size, and asks
+whether to download one subject, the full dataset, or nothing. It is safe to re-run.
+Run the full download inside `tmux` or `screen` so it survives disconnects; re-run the same
+command to resume.
+
+## Running jobs
+
+Submit from the repository root. Slurm logs go to `logs/` (git-ignored).
+
+```bash
+sbatch scripts/preprocess.sbatch 01 1                                 # preprocess sub-01 run-01
+sbatch scripts/run_notebook.sbatch notebooks/02_preprocessing.ipynb   # execute a notebook in place
+squeue --me
+```
+
+Both request 4 CPUs, 32 GB and 1 hour on the `batch` partition; adjust with `sbatch` flags.
+`preprocess.sbatch` passes extra `key=value` arguments as config overrides, e.g.
+`sbatch scripts/preprocess.sbatch 01 1 preprocessing.eeg_reference=original`.
+
+To work in notebooks interactively, run Jupyter in an Open OnDemand session or an interactive
+job, using this environment's kernel:
+
+```bash
+uv run python -m ipykernel install --user --name ubm-cross-modal
+```
+
+## Data
+
+[OpenNeuro ds000117](https://openneuro.org/datasets/ds000117/versions/2.0.0), pinned to
+version **2.0.0** (`configs/data.yaml`), stored as BIDS in `$UBM_STORAGE/data/raw/ds000117/`.
+The `ses-meg` session (simultaneous MEG + EEG in `.fif`), stimuli, empty-room recordings and
+root metadata are downloaded; the `ses-mri` session is excluded.
+Full download: ~79 GB; one subject: ~5 GB.
+
+```bash
+uv run scripts/download.py --info            # sizes, source, free space
+uv run scripts/download.py --subjects 01 02  # selected subjects
+uv run scripts/download.py --all             # all subjects + empty-room
+uv run scripts/download.py --summary         # what is on disk
+```
+
+Downloads check free space first, skip complete files, resume partial ones, and verify hashes
+and sizes.
+
+## Storage
+
+All paths in `configs/default.yaml` derive from `paths.storage`, which is `$UBM_STORAGE`
+(or the repository root when it is unset, for local development).
+
+```text
+$UBM_STORAGE/
+  data/raw/ds000117/                   BIDS dataset (read-only)
+  data/processed/conventional/sub-XX/  preprocessed recordings, epochs, trial tables, provenance
+  data/representations/                model representations
+  checkpoints/                         model checkpoints
+  results/runs/, results/figures/      W&B runs and figures
+  cache/                               Hugging Face and uv caches
+```
+
+Individual paths can be overridden, e.g. `paths.raw=/elsewhere/raw`.
 
 ## Configuration
 
-`configs/default.yaml`, `data.yaml`, and `model.yaml` are always merged with OmegaConf,
-then an optional experiment config (`configs/experiments/{similarity,decoding,controls}.yaml`),
-then command-line overrides.
+`configs/default.yaml` (paths, seed, W&B) and `configs/data.yaml` (dataset and preprocessing)
+are merged with OmegaConf, then dotlist overrides:
 
 ```python
 from ubm_cross_modal.config import load_config
 
-cfg = load_config("similarity", overrides=["model.size=base", "seed=1"])
+cfg = load_config(overrides=["preprocessing.sfreq=250", "seed=1"])
 ```
 
-From a script: `load_config_from_cli()` reads `experiment=similarity model.size=base seed=1`.
-Model parameters in `model.yaml` are provisional until extraction is implemented.
+Preprocessing parameters under `preprocessing:` are provisional.
 
 ## Weights & Biases
 
 `tracking.init_wandb(cfg, name=..., group=...)` starts a run with the resolved config;
-log metrics with `run.log(...)` and figures with `tracking.log_figure(run, key, fig)`.
-The default mode is `offline` (logs in `<storage>/results/runs/`). Set `wandb.mode=online|offline|disabled`
-and `wandb.entity` via overrides, and put `WANDB_API_KEY` in `.env` (see `.env.example`)
-or run `uv run wandb login`. Raw recordings and representations are never uploaded.
+log figures with `tracking.log_figure(run, key, fig)`. The default mode is `offline`, writing to
+`$UBM_STORAGE/results/runs/`. Sync from a login node with
+`uv run wandb sync $UBM_STORAGE/results/runs/wandb/offline-run-*`. For `wandb.mode=online`, put
+`WANDB_API_KEY` in `.env` (see `.env.example`) or run `uv run wandb login`. Raw recordings and
+representations are never uploaded.
+
+## Development
+
+```bash
+uv run pytest
+uv run ruff check . && uv run ruff format --check src tests scripts
+```
+
+UBM checkpoints download from the Hugging Face Hub on first use (no login required);
+weights are licensed CC BY-NC 4.0.
 
 ## Structure
 
 ```text
-configs/          default, data, model, and experiments/ YAML
+configs/             default.yaml, data.yaml
 src/ubm_cross_modal/
-  config.py       config loading and merging
-  tracking.py     W&B setup
-  data/           download, dataset, preprocessing
-  models/         UBM loading, baselines, representation extraction
-  analysis/       similarity (RSA/CKA), decoding, controls, plotting
-scripts/          setup.sh, download.py
-notebooks/        exploration
-tests/            pytest suite
-data/             raw/, processed/, representations/ (git-ignored)
-results/          runs/, figures/ (git-ignored)
-checkpoints/      local model checkpoints (git-ignored)
+  config.py          config loading and storage paths
+  tracking.py        W&B setup
+  data/              download, dataset loading, conventional preprocessing
+scripts/             setup.sh, download.py, preprocess.py, *.sbatch
+notebooks/           01_dataset, 02_preprocessing
+tests/               pytest suite
+logs/                Slurm logs (git-ignored)
 ```
-
-## Dependencies
-
-Runtime: PyTorch, universal-brain (PyPI 0.1.1), NumPy, SciPy, pandas, scikit-learn, MNE,
-MNE-BIDS, openneuro-py, OmegaConf, Weights & Biases, Matplotlib, seaborn, PyArrow, tqdm, requests.
-
-Dev: pytest, Ruff, Jupyter, ipykernel.
 
 ## Status
 
-Implemented: environment, configuration, W&B setup, setup script, dataset download, data loading
-(`data/dataset.py`), dataset exploration (`notebooks/01_dataset.ipynb`), and conventional EEG/MEG
-preprocessing (`data/preprocessing.py`, piloted on sub-01 run-01 in `notebooks/02_preprocessing.ipynb`).
-Not yet implemented: UBM-native preprocessing and extraction, baselines, RSA/CKA, decoding,
-controls, statistics, and plotting (their modules are empty placeholders).
+Implemented: environment, configuration, W&B setup, dataset download and loading, dataset
+exploration (`notebooks/01_dataset.ipynb`), and conventional EEG/MEG preprocessing
+(`data/preprocessing.py`, piloted on sub-01 run-01 in `notebooks/02_preprocessing.ipynb`).
 
-Compute runs on a node, from the repository root (logs in `results/runs/`):
-
-```bash
-sbatch scripts/preprocess.sbatch 01 1                          # one recording -> <storage>/data/processed/conventional
-sbatch scripts/run_notebook.sbatch notebooks/02_preprocessing.ipynb
-```
-
-Preprocessing parameters (provisional) are under `preprocessing:` in `configs/data.yaml`.
+Not yet implemented: UBM-native preprocessing and representation extraction, baselines,
+RSA/CKA, decoding, controls and statistics. Modules and configs for these are added when
+the work starts.

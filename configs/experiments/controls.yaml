@@ -1,4 +1,0 @@
-experiment:
-  name: controls
-  controls: [stimulus_correspondence, trial_correspondence]
-  n_permutations: 1000

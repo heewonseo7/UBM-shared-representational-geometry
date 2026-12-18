@@ -8,7 +8,7 @@
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=32G
 #SBATCH --time=01:00:00
-#SBATCH --output=results/runs/notebook_%j.log
+#SBATCH --output=logs/notebook_%j.log
 
 set -euo pipefail
 cd "$SLURM_SUBMIT_DIR"
