@@ -8,7 +8,8 @@ from ubm_cross_modal.config import (
 from ubm_cross_modal.tracking import init_wandb
 
 
-def test_load_config_merges_files_and_overrides():
+def test_load_config_merges_files_and_overrides(monkeypatch):
+    monkeypatch.delenv("UBM_STORAGE", raising=False)
     cfg = load_config("similarity", overrides=["seed=7", "model.size=base"])
     assert cfg.seed == 7
     assert cfg.model.size == "base"

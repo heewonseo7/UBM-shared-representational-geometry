@@ -145,6 +145,10 @@ Dev: pytest, Ruff, Jupyter, ipykernel.
 
 ## Status
 
-Implemented: environment, configuration, W&B setup, setup script, and dataset download.
-Not yet implemented: data loading, preprocessing, UBM extraction, baselines, RSA/CKA, decoding,
+Implemented: environment, configuration, W&B setup, setup script, dataset download, data loading
+(`data/dataset.py`), and dataset exploration (`notebooks/01_dataset.ipynb`).
+Not yet implemented: preprocessing, UBM extraction, baselines, RSA/CKA, decoding,
 controls, statistics, and plotting (their modules are empty placeholders).
+
+Notebooks run on a compute node with `sbatch scripts/run_notebook.sbatch notebooks/<name>.ipynb`
+(from the repository root; logs in `results/runs/`).
