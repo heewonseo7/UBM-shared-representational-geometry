@@ -146,9 +146,16 @@ Dev: pytest, Ruff, Jupyter, ipykernel.
 ## Status
 
 Implemented: environment, configuration, W&B setup, setup script, dataset download, data loading
-(`data/dataset.py`), and dataset exploration (`notebooks/01_dataset.ipynb`).
-Not yet implemented: preprocessing, UBM extraction, baselines, RSA/CKA, decoding,
+(`data/dataset.py`), dataset exploration (`notebooks/01_dataset.ipynb`), and conventional EEG/MEG
+preprocessing (`data/preprocessing.py`, piloted on sub-01 run-01 in `notebooks/02_preprocessing.ipynb`).
+Not yet implemented: UBM-native preprocessing and extraction, baselines, RSA/CKA, decoding,
 controls, statistics, and plotting (their modules are empty placeholders).
 
-Notebooks run on a compute node with `sbatch scripts/run_notebook.sbatch notebooks/<name>.ipynb`
-(from the repository root; logs in `results/runs/`).
+Compute runs on a node, from the repository root (logs in `results/runs/`):
+
+```bash
+sbatch scripts/preprocess.sbatch 01 1                          # one recording -> <storage>/data/processed/conventional
+sbatch scripts/run_notebook.sbatch notebooks/02_preprocessing.ipynb
+```
+
+Preprocessing parameters (provisional) are under `preprocessing:` in `configs/data.yaml`.

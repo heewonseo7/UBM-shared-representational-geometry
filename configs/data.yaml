@@ -5,3 +5,42 @@ dataset:
   root: ${paths.raw}/ds000117
   subjects: all
   modalities: [eeg, meg]
+
+# Conventional EEG/MEG preprocessing (provisional; UBM-native preprocessing is separate).
+preprocessing:
+  output: ${paths.processed}/conventional
+  bads:
+    eeg_manual: []  # added to automatic candidates
+    meg_manual: []
+    use_automatic: true  # mark automatic candidates as bad
+    eeg_band: [1.0, 40.0]
+    eeg_flat_std: 1.0e-6  # V, band-passed
+    eeg_noisy_z: 5.0  # robust z of log SD after EOG regression
+    eeg_highfreq_z: 5.0  # robust z of log 55-95 Hz / 1-40 Hz power
+    eeg_min_neighbor_corr: 0.4
+    meg_limit: 7.0  # find_bad_channels_maxwell
+    meg_min_count: 5
+    meg_duration: 5.0
+  maxwell:
+    enabled: true
+    st_duration: null  # temporal SSS off
+    origin: auto  # auto: sphere fit to origin_dig_kinds; or [x, y, z] in m (head frame)
+    origin_dig_kinds: [eeg]
+    coord_frame: head
+    destination: null
+  eeg_reference: average  # original | average
+  l_freq: 0.1
+  h_freq: 40.0
+  line_freq: 50.0
+  notch: auto  # auto: only when the line frequency is not already in the low-pass stopband
+  sfreq: 200.0
+  epochs:
+    tmin: -0.2
+    tmax: 1.0
+    baseline: [-0.2, 0.0]
+  flags:  # peak-to-peak thresholds that flag trials; nothing is dropped
+    eeg: 150.0e-6
+    mag: 4.0e-12
+    grad: 4.0e-10
+    eog: 150.0e-6  # blink indicator only
+    variance_z: 5.0  # robust z of trial log variance, per modality
