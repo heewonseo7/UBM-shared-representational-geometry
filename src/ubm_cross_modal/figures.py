@@ -400,11 +400,16 @@ def rsa(diagonal: pd.DataFrame, nulls: pd.DataFrame, matrices: pd.DataFrame) -> 
     return fig
 
 
-def rsa_decoding(layers_: pd.DataFrame, correlations: pd.DataFrame) -> Figure:
+def rsa_decoding(
+    layers_: pd.DataFrame, correlations: pd.DataFrame, axes_: list | None = None
+) -> Figure:
     """Figure 8: matching-layer EEG/MEG RSA against cross-modality decoding across layers.
     ``layers_``: subject, model, layer, rsa_same, rsa_cross, cross_decoding; ``correlations``:
     subject, model, pairing, r (within-subject Spearman correlation over layers)."""
-    axes_ = [("rsa_same", "RSA, same trial (ρ)"), ("rsa_cross", "RSA, other presentation (ρ)")]
+    axes_ = axes_ or [
+        ("rsa_same", "RSA, same trial (ρ)"),
+        ("rsa_cross", "RSA, other presentation (ρ)"),
+    ]
     with plt.style.context(STYLE):
         fig, axes = plt.subplots(1, 3, figsize=(7.2, 2.6), width_ratios=[1, 1, 1.2])
         for ax, (x, xlabel), letter in zip(axes[:2], axes_, "ab", strict=True):
@@ -470,4 +475,89 @@ def channels(scores: pd.DataFrame) -> Figure:
                                   label=LABELS["conventional"])  # fmt: skip
         fig.legend(handles=[*handles, conventional, _chance_handle()], loc="outside lower center",
                    ncol=3, fontsize=6)  # fmt: skip
+    return fig
+
+
+def cka(diagonal: pd.DataFrame, matrices: pd.DataFrame) -> Figure:
+    """CKA figure: EEG/MEG debiased CKA. ``diagonal``: subject, model, control, layer, cka
+    (matching layers; conventional at layer 0); ``matrices``: model, control, eeg_layer,
+    meg_layer, cka (mean over subjects)."""
+    controls = [
+        ("same_trial", "same trial"),
+        ("cross_presentation", "other presentation of the image"),
+        ("within_category", "other presentation, within category"),
+    ]
+    with plt.style.context(STYLE):
+        fig, axes = plt.subplots(3, 3, figsize=(7.2, 7.2), width_ratios=[1.4, 1, 1])
+        for row, (control, title) in enumerate(controls):
+            ax = axes[row, 0]
+            sel = diagonal[diagonal.control == control]
+            for model in ("pretrained", "random"):
+                _band(ax, sel[sel.model == model], "layer", "cka", model)
+            _points(ax, sel[sel.model == "conventional"].cka, 14.5, "conventional", width=0.15)
+            ax.axhline(0, color="black", lw=0.6)
+            ax.set(title=title, ylabel="EEG–MEG debiased CKA", xticks=[0, 3, 6, 9, 12, 14.5])
+            ax.set_xticklabels(["0", "3", "6", "9", "12", "conv."])
+            ax.set_xlabel("layer")
+            _panel(ax, "adg"[row])
+            ax.set_xlim(-0.8, 15.3)
+            grids = {m: matrices[(matrices.model == m) & (matrices.control == control)]
+                     .pivot(index="eeg_layer", columns="meg_layer", values="cka").to_numpy()
+                     for m in ("pretrained", "random")}  # fmt: skip
+            grid, diff = grids["pretrained"], grids["pretrained"] - grids["random"]
+            signed = grid.min() < 0
+            bound = np.abs(grid).max()
+            image = axes[row, 1].imshow(grid, origin="lower", cmap="RdBu_r" if signed else "viridis",
+                                        vmin=-bound if signed else 0, vmax=bound)  # fmt: skip
+            fig.colorbar(image, ax=axes[row, 1], shrink=0.75, label="CKA")
+            bound = np.abs(diff).max()
+            image = axes[row, 2].imshow(
+                diff, origin="lower", cmap="RdBu_r", vmin=-bound, vmax=bound
+            )
+            fig.colorbar(image, ax=axes[row, 2], shrink=0.75, label="ΔCKA")
+            for ax, name, letter in zip(
+                axes[row, 1:], ("pretrained UBM", "pretrained − random"), ("bc", "ef", "hi")[row],
+                strict=True,
+            ):
+                ax.set(
+                    xlabel="MEG layer",
+                    ylabel="EEG layer",
+                    xticks=[0, 6, 12],
+                    yticks=[0, 6, 12],
+                    title=name,
+                )
+                ax.grid(False)
+                _panel(ax, letter)
+        handles, _ = axes[0, 0].get_legend_handles_labels()
+        conventional = plt.Line2D(
+            [], [], color=COLORS["conventional"], marker="^", ls="", label="conventional"
+        )
+        axes[0, 0].legend(handles=handles + [conventional], fontsize=5.5, loc="upper left")
+    return fig
+
+
+def cka_pooling(pooling: pd.DataFrame) -> Figure:
+    """CKA pooling figure: EEG/MEG debiased CKA of the channel-kept read-out against the average
+    over channels and time patches. ``pooling``: subject, model, pooling, control, layer, cka."""
+    controls = [
+        ("same_trial", "same trial"),
+        ("cross_presentation", "other presentation"),
+        ("within_category", "other presentation, within category"),
+    ]
+    with plt.style.context(STYLE):
+        fig, axes = plt.subplots(1, 3, figsize=(7.2, 2.6), sharey=True)
+        for ax, (control, title), letter in zip(axes, controls, "abc", strict=True):
+            sel = pooling[pooling.control == control]
+            for model in ("pretrained", "random"):
+                part = sel[sel.model == model]
+                _band(ax, part[part.pooling == "mean"], "layer", "cka", model,
+                      label=f"{LABELS[model]}, average")  # fmt: skip
+                _band(ax, part[part.pooling == "channels"], "layer", "cka", model,
+                      label=f"{LABELS[model]}, channel-kept", ls=":", marker="x",
+                      color=to_rgba(COLORS[model], 0.6))  # fmt: skip
+            ax.axhline(0, color="black", lw=0.6)
+            ax.set(title=title, xlabel="layer", xticks=sorted(pooling.layer.unique()))
+            _panel(ax, letter)
+        axes[0].set_ylabel("EEG–MEG debiased CKA")
+        axes[0].legend(fontsize=5.5, loc="upper left")
     return fig
