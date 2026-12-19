@@ -25,3 +25,6 @@ analysis:
     n_permutations: 200
   controls:
     n_permutations: 100  # shuffled-label decoding of the main condition
+  channels:  # channel-kept read-out of the main window (within-modality), from the pooling pilot
+    layers: [0, 6, 12]
+    pca: 200  # components, fitted on the training folds

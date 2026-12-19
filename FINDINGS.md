@@ -2,10 +2,10 @@
 
 Status, 2026-12-18. The seven experiments and all validation controls (shuffled labels,
 next-stimulus leakage, behaviour baseline, run-held-out decoding, time-shifted RSA) have run on
-all 16 subjects (96 recordings). Every number below is a full-dataset result, except the pooling
-pilot (10.6), which uses 3 subjects by design and changes how experiments 1, 3 and 4 should be
-read. Unless stated otherwise, values are subject means
-with t-based 95% CIs, n = 16, and p-values are Holm-corrected within their family.
+all 16 subjects (96 recordings), and so has a channel-kept read-out that a 3-subject pooling
+pilot motivated (10.6). Every number below is a full-dataset result, except the pilot table in
+10.6. Unless stated otherwise, values are subject means with t-based 95% CIs, n = 16, and
+p-values are Holm-corrected within their family.
 
 ## 1. Question
 
@@ -376,7 +376,7 @@ Values are balanced accuracy at 1 s, last layer.
   is absent anyway.
 - Resolving it needs the checkpoint's training manifest, or a checkpoint with ds000117 held out.
 
-### 10.6 Representation pooling (pilot) and proposed follow-ups
+### 10.6 Representation pooling and proposed follow-ups
 - **Pilot** (`notebooks/06_pooling_pilot.ipynb`, subjects 01–03, pretrained and random seed 0,
   1-s window, layers 0, 6 and 12, same folds and decoder). Four read-outs of the same forward pass:
   - **mean:** the main analysis, averaged over channels and time patches (768 features)
@@ -402,15 +402,36 @@ Values are balanced accuracy at 1 s, last layer.
     conventional 0.65 on the full dataset), and **pretraining no longer helps for MEG**:
     random 0.649 vs pretrained 0.621 at layer 12, and the pretrained MEG score falls with depth
     (0.650 → 0.621). For EEG, pretrained stays ahead (+0.043).
-  - **Reading:** mean pooling discards spatial information that carries most of the category
-    signal. So the main analysis's "pretrained > random" and "conventional > UBM" results hold
-    for the mean-pooled read-out, not for UBM's representations in general. Three subjects are
-    enough to show the direction; they are not a confirmatory test.
+- **Full dataset** (all 16 subjects, all four models, settings fixed before the run;
+  `summary_channels.csv`, tests in the `channels` family of `stats_exploratory.csv`,
+  figure `figS2_channels`):
+
+| Balanced accuracy | EEG, channels kept | EEG, averaged | MEG, channels kept | MEG, averaged |
+|---|---|---|---|---|
+| Pretrained, layer 0 | 0.485 [0.469, 0.501] | 0.401 | 0.643 [0.628, 0.657] | 0.469 |
+| Pretrained, layer 6 | 0.504 [0.485, 0.523] | 0.442 | 0.636 [0.618, 0.654] | 0.520 |
+| Pretrained, layer 12 | 0.505 [0.484, 0.525] | 0.441 | 0.628 [0.611, 0.646] | 0.536 |
+| Random (3 seeds), layer 12 | 0.440 [0.426, 0.454] | 0.375 | 0.616 [0.598, 0.635] | 0.461 |
+| Conventional | 0.567 [0.547, 0.587] | | 0.650 [0.631, 0.669] | |
+
+  - **Keeping channels helps every model:** pretrained +0.063 [0.046, 0.080] (EEG, 16/16) and
+    +0.093 [0.075, 0.111] (MEG, 16/16); random +0.065 (EEG) and +0.155 (MEG); all p < .001.
+  - **Pretrained vs random, channels kept:**
+    - EEG: pretrained ahead at every layer, +0.043 to +0.065, in all 16 subjects (p < .001).
+    - MEG: a small advantage at layer 0 (+0.027 [0.012, 0.042], 13/16, p = .005) that shrinks
+      with depth (layer 6 +0.020, p = .055; layer 12 +0.012 [−0.004, +0.029], 9/16, p = .18).
+  - **Conventional features are still ahead:** pretrained − conventional −0.063
+    [−0.079, −0.046] for EEG (16/16 below, p < .001) and −0.022 [−0.037, −0.006] for MEG
+    (13/16 below, p = .052).
+  - **Pilot vs full dataset:** the pilot's "random MEG beats pretrained" came from its three
+    subjects and one random seed; on the full dataset it does not hold. The pilot did correctly
+    show that averaging over channels discards information, especially for MEG.
+  - **Reading:** about half of the gap between UBM and conventional features was the averaged
+    read-out. With channels kept, pretraining still clearly helps EEG, but helps MEG only a
+    little, and less in deep layers, where a random-weight transformer does almost as well.
+    Pretrained UBM's deep layers do not add category information beyond its input embedding
+    for MEG (0.643 → 0.628), and add a little for EEG (0.485 → 0.505).
 - **Proposed, not launched:**
-  - channel-kept read-out on all 16 subjects and all four models (layers 0, 6, 12 or all 13),
-    to confirm the pilot: re-extraction on GPU (the channel tokens were not cached; about
-    16 × 15 min, two GPUs at once, about 2 h) plus decoding (about 6–10 h of 32-core CPU jobs,
-    two at a time) and about 80 GB of scratch
   - re-extraction with a causal (or short) high-pass, to remove filter leakage: one GPU array as
     in the main extraction (~16 × 13 min) plus the analysis array (~16 × 20 min CPU)
   - a learned EEG→MEG mapping (e.g. ridge or Procrustes on training-fold trials), which would
@@ -442,7 +463,8 @@ Within each subject we correlated, across the 13 layers, the EEG–MEG RSA with 
 - Pretrained UBM decodes stimulus category in both EEG (0.441) and MEG (0.536), above chance in
   every subject, and better than random-weight UBM (+0.07) at every layer except the MEG input
   embedding, in every subject.
-- Simple time-binned sensor features decode better still (+0.12), in every subject.
+- Simple time-binned sensor features decode better still (+0.12), in every subject. (Both
+  comparisons use the averaged read-out; see the channel-kept results below.)
 - Decoders do not transfer between modalities, in either direction, at any layer, with or
   without label-free alignment, and pretrained does not transfer better than random.
 - EEG and MEG UBM representations of the same trial have weakly similar geometry (ρ ≈ 0.08),
@@ -455,11 +477,12 @@ Within each subject we correlated, across the 13 layers, the EEG–MEG RSA with 
 - Neither overlapping windows, run structure, neighbouring stimuli (at ≤ 2 s) nor the button
   press explain the within-modality results.
 
-**Preliminary (3-subject pooling pilot):**
-- Mean pooling discards most of the category information in UBM's channel tokens. Keeping
-  channels brings UBM up to conventional features, and random weights then do as well as
-  pretrained for MEG. The pretrained > random advantage above is therefore specific to the
-  mean-pooled read-out.
+**Channel-kept read-out (full dataset, exploratory, 10.6):**
+- Averaging over channels discards information: keeping channels adds 0.06–0.16 for every model.
+- With channels kept, pretraining still helps EEG clearly (+0.065 at layer 12) but MEG only a
+  little (+0.012 at layer 12, not significant; +0.027 at layer 0). So the pretraining advantage
+  for MEG in experiments 1, 3 and 4 is mostly a property of the averaged read-out.
+- Conventional features remain best, though for MEG the gap shrinks to 0.02.
 
 **Inconclusive:**
 - A very small EEG → MEG transfer after alignment (+0.011, below 0.35) cannot be excluded; it
@@ -469,10 +492,9 @@ Within each subject we correlated, across the 13 layers, the EEG–MEG RSA with 
 - How much MEG pretraining overlap contributes.
 
 **For the hypothesis:** the results challenge the idea that UBM learns a shared EEG/MEG
-representation that supports functional transfer. With mean pooling, pretraining makes each
-modality's representation more informative (though the pilot suggests this reflects the
-read-out more than the information present) and makes EEG and MEG of the same trial more alike,
-but that
+representation that supports functional transfer. Pretraining makes the EEG representation
+more informative (with either read-out), makes the MEG representation more informative mainly
+when channels are averaged, and makes EEG and MEG of the same trial more alike, but that
 alignment is not stimulus-specific and does not put the two modalities in a common decodable
 space. Non-significant transfer is not proof that no transfer exists: our 95% CIs exclude gains
 above about 0.03 balanced accuracy under these read-outs (mean pooling, linear decoders,
@@ -481,10 +503,11 @@ standardization). This does not show shared neural computation or functional equ
 ## 13. Limitations
 - **Pretraining overlap** for the MEG is unresolved (10.5).
 - **Filter leakage:** the native ±16-s low-frequency spread is bounded but not removed (10.1).
-- **Read-out:** mean pooling and linear decoders. The pooling pilot (10.6, 3 subjects) shows
-  that keeping channels raises within-modality accuracy by 0.05–0.17 and removes the pretraining
-  advantage for MEG, so experiments 1, 3 and 4 describe the mean-pooled read-out. Cross-modal
-  decoding cannot use the channel read-out, and stays at chance with the others.
+- **Read-out:** linear decoders throughout. Experiments 1–7 use averaged tokens; the
+  channel-kept read-out (10.6) decodes 0.06–0.16 better and shrinks the MEG pretraining
+  advantage, so experiments 1, 3 and 4 describe the averaged read-out. It covers layers 0, 6
+  and 12 only, and it cannot be used across modalities, where the time and register read-outs
+  also stay at chance (pilot).
 - **Alignment:** only standardization was tested; a learned mapping is a different question.
 - **Model coverage:** one model size (Base), three random seeds.
 - **Fixed choices:** the 1-s window and layer 12 were fixed in advance; best layers are
@@ -503,8 +526,9 @@ standardization). This does not show shared neural computation or functional equ
 | Representations | `$UBM_STORAGE/data/representations/` |
 | Per-subject outputs | `$UBM_STORAGE/results/experiments/sub-XX/*.parquet` |
 | Tables and tests | `$UBM_STORAGE/results/summary/` (also through the `results` link in the repo): `stats_primary.csv`, `stats_exploratory.csv`, `stats_rsa_decoding.csv`, `summary_*.csv`, `validation_*.csv` |
-| Figures | `$UBM_STORAGE/results/figures/`: `fig1`–`fig8`, `figS1_run_heldout` (PDF, SVG, 600-dpi PNG) |
-| Notebooks | `03_ubm_validation.ipynb`, `04_results.ipynb` (statistics and figures), `05_validation.ipynb`, `06_pooling_pilot.ipynb` (`results/summary/pooling_pilot.csv`) |
+| Figures | `$UBM_STORAGE/results/figures/`: `fig1`–`fig8`, `figS1_run_heldout`, `figS2_channels` (PDF, SVG, 600-dpi PNG) |
+| Notebooks | `03_ubm_validation.ipynb`, `04_results.ipynb` (statistics and figures, including the channel-kept read-out), `05_validation.ipynb`, `06_pooling_pilot.ipynb` (`results/summary/pooling_pilot.csv`) |
+| Channel-kept read-out | `scripts/channels.py` (`--stage extract` on GPU, `--stage decode` on CPU); features in `$UBM_STORAGE/data/representations/ubm-base/channels/`, predictions in `results/experiments/sub-XX/channels.parquet` |
 | Configuration | `configs/experiments.yaml` |
 
 The `exp*_summary.csv` and `exp*_tests.csv` tables from 17:56 are from the earlier version of the

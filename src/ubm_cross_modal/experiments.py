@@ -10,13 +10,14 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed
-from omegaconf import DictConfig
+from omegaconf import DictConfig, OmegaConf
 
 from ubm_cross_modal import rsa
 from ubm_cross_modal.config import resolve_path
 from ubm_cross_modal.decoding import decode, make_folds, score
 from ubm_cross_modal.representations import (
     MODALITIES,
+    channels_path,
     load_conventional,
     load_trials,
     load_ubm,
@@ -267,3 +268,38 @@ def window_subsets(predictions: pd.DataFrame, trials: pd.DataFrame) -> pd.DataFr
     )
     out["neighbor_in_window"] = out.next_onset < out.duration
     return out
+
+
+def run_channels(cfg: DictConfig, subject: str, n_jobs: int = 1) -> None:
+    """Within-modality decoding of the channel-kept read-out, on the subject's trials and folds,
+    with a PCA fitted on the training folds; skipped if its output exists."""
+    path = output_path(cfg, subject, "channels")
+    if path.exists():
+        return
+    trials = pd.read_parquet(output_path(cfg, subject, "trials"))
+    with np.load(channels_path(cfg, subject)) as arrays:
+        arrays = dict(arrays)
+    rows = pd.Index(arrays.pop("trial_id")).get_indexer(trials.trial_id)
+    assert (rows >= 0).all()
+    analysis = OmegaConf.to_container(cfg.analysis, resolve=True) | {
+        "pca": cfg.analysis.channels.pca
+    }
+    reduced = OmegaConf.create({"analysis": analysis, "seed": cfg.seed})
+    everything = np.arange(len(trials))
+    tasks = [(key, i) for key in arrays for i in range(len(cfg.analysis.channels.layers))]
+    results = Parallel(n_jobs=n_jobs)(
+        delayed(_decode_layer)(
+            {key.split("|")[1]: arrays[key][rows, i : i + 1].astype(np.float32)},
+            0,
+            trials,
+            everything,
+            reduced,
+            False,
+            "category",
+        )  # fmt: skip
+        for key, i in tasks
+    )
+    for (key, i), result in zip(tasks, results, strict=True):
+        result.insert(0, "layer", cfg.analysis.channels.layers[i])
+        result.insert(0, "source", key.split("|")[0])
+    pd.concat(results, ignore_index=True).to_parquet(path)

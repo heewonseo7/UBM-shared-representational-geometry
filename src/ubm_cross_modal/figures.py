@@ -440,3 +440,34 @@ def rsa_decoding(layers_: pd.DataFrame, correlations: pd.DataFrame) -> Figure:
         cx.set_xticklabels(pairings, fontsize=6, rotation=30, ha="right")
         _panel(cx, "c")
     return fig
+
+
+def channels(scores: pd.DataFrame) -> Figure:
+    """Figure S2: within-modality decoding with channels kept vs averaged. ``scores``: subject,
+    model, readout ("channels" or "mean"; conventional: none), train, layer, balanced_accuracy."""
+    with plt.style.context(STYLE):
+        fig, axes = plt.subplots(1, 2, figsize=(5.2, 2.6), sharey=True)
+        for ax, modality, letter in zip(axes, ("eeg", "meg"), "ab", strict=True):
+            sel = scores[scores.train == modality]
+            for model in ("pretrained", "random"):
+                for readout, faded in (("channels", False), ("mean", True)):
+                    part = sel[(sel.model == model) & (sel.readout == readout)]
+                    _band(ax, part, "layer", "balanced_accuracy", model,
+                          label=f"{LABELS[model]}, channels kept" if readout == "channels"
+                          else f"{LABELS[model]}, averaged",
+                          ls=":" if faded else "-",
+                          color=to_rgba(COLORS[model], 0.55) if faded else None)  # fmt: skip
+            conventional = sel[sel.model == "conventional"].balanced_accuracy
+            _points(ax, conventional, 15, "conventional", width=0.4)
+            _chance(ax)
+            ax.set(title=f"{modality.upper()} → {modality.upper()}", xlabel="layer",
+                   xticks=[0, 6, 12, 15], xlim=(-1.2, 16.5))  # fmt: skip
+            ax.set_xticklabels(["0", "6", "12", "conv."])
+            _panel(ax, letter)
+        axes[0].set_ylabel("balanced accuracy")
+        handles, _ = axes[0].get_legend_handles_labels()
+        conventional = plt.Line2D([], [], color=COLORS["conventional"], marker="^", ls="",
+                                  label=LABELS["conventional"])  # fmt: skip
+        fig.legend(handles=[*handles, conventional, _chance_handle()], loc="outside lower center",
+                   ncol=3, fontsize=6)  # fmt: skip
+    return fig

@@ -127,6 +127,32 @@ def extract_recording(cfg: DictConfig, subject: str, run: int, encoders: dict, d
         torch.cuda.empty_cache()
 
 
+def channels_path(cfg: DictConfig, subject: str) -> Path:
+    return resolve_path(cfg.ubm.output) / f"ubm-{cfg.ubm.model}" / "channels" / f"sub-{subject}.npz"
+
+
+def extract_channels(cfg: DictConfig, subject: str, trials: pd.DataFrame, encoders: dict) -> None:
+    """Channel-kept read-out ("channels" pooling) of the main window of ``trials`` at the
+    configured layers, for every model, as float16 arrays keyed "model|modality"."""
+    layers, duration = list(cfg.analysis.channels.layers), cfg.analysis.main_duration
+    arrays, ids = {}, []
+    for run in range(1, 7):
+        raw = ds.load_raw(subject, run)
+        windows = trials[trials.run == run]
+        ids.append(windows.trial_id.to_numpy(str))
+        for modality in MODALITIES:
+            processor = load_processor(cfg.ubm.model, device=modality)
+            inputs = processor(raw, starts=windows.onset.tolist(), duration=duration)
+            for name, model in encoders.items():
+                x = encode_layers(model[modality], inputs, "channels")[:, layers]
+                arrays.setdefault(f"{name}|{modality}", []).append(x.astype(np.float16))
+    path = channels_path(cfg, subject)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    arrays = {k: np.concatenate(v) for k, v in arrays.items()} | {"trial_id": np.concatenate(ids)}
+    np.savez(path.with_suffix(".tmp.npz"), **arrays)
+    path.with_suffix(".tmp.npz").rename(path)
+
+
 def conventional_recording(cfg: DictConfig, subject: str, run: int) -> dict[str, np.ndarray]:
     """Time-binned sensor signals (trials, sensors x bins) of the conventional epochs; bad EEG
     channels are interpolated so that every run of a subject has the same sensors."""
