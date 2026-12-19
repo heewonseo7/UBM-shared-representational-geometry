@@ -11,7 +11,7 @@ import pandas as pd
 import torch
 
 from ubm_cross_modal.config import load_config
-from ubm_cross_modal.experiments import output_path, run_channels
+from ubm_cross_modal.experiments import output_path, run_channels, run_cka_channels
 from ubm_cross_modal.representations import (
     channels_path,
     extract_channels,
@@ -36,6 +36,7 @@ def main(argv: list[str] | None = None) -> int:
         extract_channels(cfg, args.subject, trials, encoders)
     if args.stage == "decode":
         run_channels(cfg, args.subject, n_jobs=args.jobs)
+        run_cka_channels(cfg, args.subject)
     print(f"sub-{args.subject} {args.stage}: done", flush=True)
     return 0
 
