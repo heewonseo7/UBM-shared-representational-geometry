@@ -1,0 +1,46 @@
+figure.facecolor: white
+figure.dpi: 150
+figure.constrained_layout.use: True
+savefig.facecolor: white
+savefig.dpi: 600
+savefig.bbox: tight
+pdf.fonttype: 42
+svg.fonttype: none
+
+font.family: sans-serif
+font.sans-serif: Arial, Helvetica, DejaVu Sans
+font.size: 8
+axes.titlesize: 8
+axes.labelsize: 8
+xtick.labelsize: 7
+ytick.labelsize: 7
+legend.fontsize: 7
+
+axes.facecolor: white
+axes.edgecolor: black
+axes.linewidth: 0.8
+axes.spines.top: True
+axes.spines.right: True
+axes.grid: True
+axes.axisbelow: True
+grid.color: "#d9d9d9"
+grid.linewidth: 0.4
+grid.linestyle: -
+xtick.color: black
+ytick.color: black
+xtick.direction: out
+ytick.direction: out
+xtick.major.width: 0.8
+ytick.major.width: 0.8
+
+lines.linewidth: 1.2
+lines.markersize: 4
+errorbar.capsize: 2
+
+legend.frameon: True
+legend.fancybox: False
+legend.framealpha: 1
+legend.facecolor: white
+legend.edgecolor: black
+
+image.cmap: viridis

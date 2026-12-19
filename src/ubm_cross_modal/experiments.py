@@ -14,7 +14,7 @@ from omegaconf import DictConfig
 
 from ubm_cross_modal import rsa
 from ubm_cross_modal.config import resolve_path
-from ubm_cross_modal.decoding import decode, make_folds
+from ubm_cross_modal.decoding import decode, make_folds, score
 from ubm_cross_modal.representations import (
     MODALITIES,
     load_conventional,
@@ -25,7 +25,17 @@ from ubm_cross_modal.representations import (
 )
 
 CONVENTIONAL = "conventional"
-OUTPUTS = ("trials", "decoding", "motor", "rsa", "rsa_null")
+OUTPUTS = (
+    "trials",
+    "decoding",
+    "motor",
+    "rsa",
+    "rsa_null",
+    "shuffled",
+    "controls",
+    "rsa_time",
+    "runs",
+)
 
 
 def output_path(cfg: DictConfig, subject: str, name: str) -> Path:
@@ -67,10 +77,18 @@ def _decode_layer(features, layer, trials, rows, cfg, cross, labels):
     return out
 
 
-def decode_all(cfg, trials, features, rows, durations=None, cross=True, n_jobs=1) -> pd.DataFrame:
-    """Out-of-fold predictions for every source, duration and layer on the trials ``rows``."""
+def decode_all(
+    cfg, trials, features, rows, durations=None, cross=True, n_jobs=1, layers=None
+) -> pd.DataFrame:
+    """Out-of-fold predictions for every source, duration and layer (or ``layers``; single-layer
+    sources keep theirs) on the trials ``rows``."""
     keys = [k for k in features if durations is None or k[1] in durations]
-    tasks = [(k, layer) for k in keys for layer in range(features[k]["eeg"].shape[1])]
+    tasks = [
+        (k, layer)
+        for k in keys
+        for layer in range(features[k]["eeg"].shape[1])
+        if layers is None or features[k]["eeg"].shape[1] == 1 or layer in layers
+    ]
     run = delayed(_decode_layer)
     results = Parallel(n_jobs=n_jobs)(
         run(features[k], layer, trials, rows, cfg, cross and k[0] != CONVENTIONAL, "category")
@@ -88,6 +106,88 @@ def motor_rows(trials: pd.DataFrame, cfg: DictConfig) -> np.ndarray:
     pre = min(cfg.analysis.motor.windows)
     ok = (trials.n_presses == 1) & (trials.rt >= pre + cfg.analysis.motor.margin)
     return np.flatnonzero(ok.to_numpy())
+
+
+def _main_features(cfg: DictConfig, features: dict, durations: list[float]) -> dict:
+    """The main layer of every source (conventional: its only layer) at ``durations``."""
+    layer = cfg.analysis.main_layer
+    return {
+        k: {m: v[:, [0 if k[0] == CONVENTIONAL else layer]] for m, v in f.items()}
+        for k, f in features.items()
+        if k[1] in durations
+    }
+
+
+def _shuffled_score(features, trials, cfg, source, permutation):
+    rows = np.arange(len(trials))
+    out = _decode_layer(features, 0, trials, rows, cfg, source != CONVENTIONAL, "shuffled")
+    return score(out, ["train", "test", "variant"]).assign(source=source, permutation=permutation)
+
+
+def shuffled_scores(cfg: DictConfig, trials: pd.DataFrame, features: dict, n_jobs: int):
+    """Main-condition scores with the category labels permuted across stimulus images (both
+    presentations of an image keep one label) and the outer folds unchanged."""
+    main = _main_features(cfg, features, [cfg.analysis.main_duration])
+    images = trials.drop_duplicates("stimulus")
+    rng = np.random.default_rng(cfg.seed)
+    shuffled = []
+    for _ in range(cfg.analysis.controls.n_permutations):
+        labels = dict(
+            zip(images.stimulus, rng.permutation(images.category.to_numpy()), strict=True)
+        )
+        shuffled.append(trials.assign(shuffled=trials.stimulus.map(labels)))
+    results = Parallel(n_jobs=n_jobs)(
+        delayed(_shuffled_score)(f, t, cfg, k[0], p)
+        for p, t in enumerate(shuffled)
+        for k, f in main.items()
+    )
+    return pd.concat(results, ignore_index=True)
+
+
+def control_decoding(cfg: DictConfig, trials: pd.DataFrame, features: dict, n_jobs: int):
+    """Two leakage controls, out-of-fold predictions on the shared folds.
+    next_stimulus: the next image's category (a different image) decoded from this trial's
+    windows, which only information from outside the window (filtering, context) can give;
+    the current category alone is its reference ("current_category").
+    response: the category decoded from response time and hand on the motor-control trials."""
+    durations = list(cfg.analysis.motor.windows[:2])
+    main = _main_features(cfg, features, durations)
+    nxt = trials.next_category.notna() & (trials.next_stimulus != trials.stimulus)
+    nxt = np.flatnonzero(nxt.to_numpy())
+    tasks = [(k, f, nxt, "next_category") for k, f in main.items()]
+    current = pd.get_dummies(trials.category).to_numpy(float)
+    tasks.append((("current_category", np.nan), {"eeg": current[:, None]}, nxt, "next_category"))
+    response = trials[["rt"]].assign(right=trials.response.eq("right")).to_numpy(float)
+    rows = motor_rows(trials, cfg)
+    tasks.append((("response", np.nan), {"eeg": response[:, None]}, rows, "category"))
+    results = Parallel(n_jobs=n_jobs)(
+        delayed(_decode_layer)(f, 0, trials, r, cfg, False, labels) for _, f, r, labels in tasks
+    )
+    for (key, _, _, labels), result in zip(tasks, results, strict=True):
+        control = "response" if labels == "category" else "next_stimulus"
+        result.insert(0, "duration", key[1])
+        result.insert(0, "source", key[0])
+        result.insert(0, "control", control)
+    return pd.concat(results, ignore_index=True)
+
+
+def run_heldout(cfg: DictConfig, trials: pd.DataFrame, features: dict, n_jobs: int):
+    """Robustness check of the main decoding with whole runs as outer folds: each image's
+    presentations are in one run, so test trials share no recording, filtering or scaling
+    with training trials. Every layer at the main window, the main layer at the others."""
+    by_run = trials.assign(fold=trials.run - 1)
+    rows = np.arange(len(trials))
+    main = cfg.analysis.main_duration
+    others = [d for d in cfg.ubm.durations if d != main]
+    return pd.concat(
+        [
+            decode_all(cfg, by_run, features, rows, [main], n_jobs=n_jobs),
+            decode_all(
+                cfg, by_run, features, rows, others, n_jobs=n_jobs, layers=[cfg.analysis.main_layer]
+            ),
+        ],
+        ignore_index=True,
+    )
 
 
 def run_subject(cfg: DictConfig, subject: str, n_jobs: int = 1) -> None:
@@ -128,6 +228,26 @@ def run_subject(cfg: DictConfig, subject: str, n_jobs: int = 1) -> None:
         nulls = [n.assign(source=k[0]) for k, (_, n) in zip(sources, results, strict=True)]
         pd.concat(nulls, ignore_index=True).to_parquet(output_path(cfg, subject, "rsa_null"))
         pd.concat(matrices, ignore_index=True).to_parquet(output_path(cfg, subject, "rsa"))
+
+    if not output_path(cfg, subject, "shuffled").exists():
+        shuffled = shuffled_scores(cfg, trials, features, n_jobs)
+        shuffled.to_parquet(output_path(cfg, subject, "shuffled"))
+
+    if not output_path(cfg, subject, "controls").exists():
+        controls = control_decoding(cfg, trials, features, n_jobs)
+        controls.to_parquet(output_path(cfg, subject, "controls"))
+
+    if not output_path(cfg, subject, "runs").exists():
+        run_heldout(cfg, trials, features, n_jobs).to_parquet(output_path(cfg, subject, "runs"))
+
+    if not output_path(cfg, subject, "rsa_time").exists():
+        sources = [k for k in features if k[1] == cfg.analysis.main_duration]
+        results = Parallel(n_jobs=n_jobs)(
+            delayed(rsa.time_controls)(features[k]["eeg"], features[k]["meg"], trials)
+            for k in sources
+        )
+        shifted = [r.assign(source=k[0]) for k, r in zip(sources, results, strict=True)]
+        pd.concat(shifted, ignore_index=True).to_parquet(output_path(cfg, subject, "rsa_time"))
 
 
 def collect(cfg: DictConfig, name: str, subjects: list[str]) -> pd.DataFrame:

@@ -20,6 +20,8 @@ analysis:
   max_iter: 2000
   motor:
     windows: [0.5, 1.0, 2.0]  # s from stimulus onset; 0.5 s is the pre-response window
-    margin: 0.1  # s between window end and response: > half the 0.1-75 Hz FIR (88 ms)
+    margin: 0.1  # s between window end and response: > the 88-ms spread of the 75-Hz edge
   rsa:
     n_permutations: 200
+  controls:
+    n_permutations: 100  # shuffled-label decoding of the main condition

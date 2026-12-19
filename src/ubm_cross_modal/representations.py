@@ -46,21 +46,34 @@ def load_encoders(cfg: DictConfig, name: str, device: str = "cpu") -> dict:
     }
 
 
+POOLINGS = {  # data tokens (windows, channels, patches, dim), registers (windows, n, dim)
+    "mean": lambda data, registers: data.mean((1, 2)),
+    "time": lambda data, registers: data.mean(1).flatten(1),
+    "channels": lambda data, registers: data.mean(2).flatten(1),
+    "registers": lambda data, registers: registers.mean(1),
+}
+
+
 @torch.no_grad()
-def encode_layers(encoder, inputs: dict[str, torch.Tensor]) -> np.ndarray:
-    """Tokens averaged over channels and time patches after the input embedding (layer 0) and
-    each transformer block: (windows, layers, dim). Register tokens are left out."""
+def encode_layers(encoder, inputs: dict[str, torch.Tensor], pooling: str = "mean") -> np.ndarray:
+    """Pooled tokens after the input embedding (layer 0) and each transformer block:
+    (windows, layers, features). "mean" (the representations of the experiments) averages the
+    data tokens over channels and time patches and leaves the register tokens out; "time" keeps
+    one channel average per patch, "channels" one patch average per channel, "registers"
+    averages the register tokens. Tokens are ordered channel-major, then registers."""
     model = encoder.model
     blocks = list(model.encoder.layers.values())
     n_registers = model.config.n_register_tokens
     x = inputs["x"]
-    n_data = x.shape[1] * int(np.ceil(x.shape[-1] / encoder.time_patch_size))
+    n_patches = int(np.ceil(x.shape[-1] / encoder.time_patch_size))
+    n_data = x.shape[1] * n_patches
     budget = max(1, ubm_encoder.NO_GRAD_BATCH_PATCHES // n_data)
     pooled: list[torch.Tensor] = []
 
     def pool(tokens: torch.Tensor) -> None:
-        tokens = tokens[0].view(-1, n_data + n_registers, tokens.shape[-1])  # all tokens valid
-        pooled.append(tokens[:, :n_data].float().mean(1).cpu())
+        tokens = tokens[0].view(-1, n_data + n_registers, tokens.shape[-1]).float()  # all valid
+        data = tokens[:, :n_data].view(len(tokens), x.shape[1], n_patches, -1)
+        pooled.append(POOLINGS[pooling](data, tokens[:, n_data:]).cpu())
 
     hooks = [blocks[0].register_forward_pre_hook(lambda _, args: pool(args[0]))]
     hooks += [b.register_forward_hook(lambda _, __, out: pool(out)) for b in blocks]
@@ -164,4 +177,5 @@ def load_trials(cfg: DictConfig, subject: str) -> pd.DataFrame:
     trials = trials.sort_values(["run", "onset"], ignore_index=True)
     trials["next_category"] = trials.groupby("run").category.shift(-1)
     trials["next_onset"] = trials.groupby("run").onset.shift(-1) - trials.onset
+    trials["next_stimulus"] = trials.groupby("run").stimulus.shift(-1)
     return trials

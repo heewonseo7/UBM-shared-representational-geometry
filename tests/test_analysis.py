@@ -88,3 +88,36 @@ def test_holm_and_summary():
     df = pd.DataFrame({"g": ["a"] * 4, "v": [1.0, 2.0, 3.0, 4.0]})
     row = stats.summarize(df, "v", ["g"]).iloc[0]
     assert row["mean"] == 2.5 and row.ci_low < 2.5 < row.ci_high
+
+
+def test_shifted_partners_no_wrap_no_same_image():
+    trials = pd.DataFrame(
+        {
+            "run": [1] * 5 + [2] * 3,
+            "onset": [0, 3, 6, 9, 12, 0, 3, 6],
+            "stimulus": ["a", "a", "b", "c", "d", "e", "f", "g"],
+        }  # fmt: skip
+    )
+    items = np.arange(len(trials))
+    assert rsa.shifted_partners(trials, items, 1).tolist() == [-1, 2, 3, 4, -1, 6, 7, -1]
+    assert rsa.shifted_partners(trials, items, -2).tolist() == [-1, -1, 0, 1, 2, -1, -1, 5]
+
+
+def test_time_controls_keep_drift_not_stimulus():
+    rng = np.random.default_rng(2)
+    n = 200
+    trials = pd.DataFrame(
+        {"stimulus": np.tile(np.arange(n), 2), "run": np.tile(np.arange(n) % 2 + 1, 2)}
+    )
+    trials["onset"] = np.r_[np.arange(n), np.arange(n) + 2.5] * 3.0
+    drift = np.column_stack([np.sin(trials.onset / 200), np.cos(trials.onset / 330)])
+    eeg = np.hstack([drift, rng.normal(0, 0.05, (2 * n, 3))])[:, None]
+    meg = np.hstack([drift[:, ::-1], rng.normal(0, 0.05, (2 * n, 4))])[:, None]
+    drifting = rsa.time_controls(eeg, meg, trials).set_index("control").loc["cross_presentation"]
+    assert drifting.rho_matched > 0.2 and drifting.rho_shifted > 0.9 * drifting.rho_matched
+
+    signal = rng.normal(size=(n, 3))[trials.stimulus]
+    eeg = (signal + rng.normal(0, 0.3, signal.shape))[:, None]
+    meg = signal[:, None, ::-1]
+    stimulus = rsa.time_controls(eeg, meg, trials).set_index("control").loc["cross_presentation"]
+    assert stimulus.rho_matched > 0.3 and abs(stimulus.rho_shifted) < 0.1

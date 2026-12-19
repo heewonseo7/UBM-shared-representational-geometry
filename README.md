@@ -95,8 +95,9 @@ conventional pipeline. Parameters are in `configs/experiments.yaml`.
 
 ```bash
 sbatch --array=1-16%2 scripts/extract.sbatch   # GPU: representations + conventional features
-sbatch --array=1-16 scripts/analyze.sbatch     # CPU: decoding, motor control, RSA per subject
-sbatch scripts/run_notebook.sbatch notebooks/04_results.ipynb   # scores, tests, figures
+sbatch --array=1-16 scripts/analyze.sbatch     # CPU: decoding, controls, RSA per subject
+sbatch --mem=96G -c 8 scripts/run_notebook.sbatch notebooks/05_validation.ipynb
+sbatch --mem=96G -c 8 scripts/run_notebook.sbatch notebooks/04_results.ipynb   # statistics, figures
 ```
 
 Both jobs skip finished outputs, so resubmitting resumes. Extraction takes ~20 minutes per subject.
@@ -127,13 +128,28 @@ Both jobs skip finished outputs, so resubmitting resumes. Extraction takes ~20 m
   category on 48% of trials (immediate repetitions). Predictions are split by whether the next
   stimulus has the same category; a gap that appears only for long windows is contamination.
 - **Motor control (6):** trials with one press at least 0.1 s after the 0.5-s pre-response
-  window (more than half the native low-pass FIR, 88 ms), decoded from 0.5, 1 and 2-s windows
-  on the same trials and folds; response time alone is a reference decoder.
+  window, decoded from 0.5, 1 and 2-s windows on the same trials and folds; behaviour alone
+  (response time; response time and hand) is the reference. Windows are cut before encoding,
+  so attention cannot reach beyond them, but the native band-pass is a zero-phase FIR applied to
+  the whole recording: its 75-Hz edge spreads samples by 88 ms, its 0.1-Hz edge by ~16 s (33-s
+  filter), so every window carries a slow average of the surrounding activity. The next,
+  different image's category decoded from a trial's window measures that leakage.
 - **RSA (7):** correlation-distance RDMs, EEG against MEG by Spearman, for every pair of layers;
-  on the same trials, across the two presentations of each image (stimulus-driven only), and
-  against 200 shuffles of the MEG items.
-- **Statistics:** balanced accuracy and macro F1 per subject; means with t-based 95% CIs over
-  subjects; Wilcoxon signed-rank tests, Holm-corrected within each experiment.
+  on the same trials, across the two presentations of each image, and against 200 shuffles of
+  the MEG items. Both presentations of an image are in one run, so slow drift shared by EEG
+  and MEG also aligns across presentations; a time-shifted pairing (each EEG item against the
+  MEG item of another image 1–5 places away in its run) keeps that drift but not the stimulus.
+- **Controls:** decoding with category labels shuffled across images (100 permutations, main
+  condition), next-stimulus decoding and the behaviour-only decoder (`controls`), and the
+  time-shifted RSA (`rsa_shifted`); validation checks in `notebooks/05_validation.ipynb`.
+- **Statistics:** subjects are the unit: one balanced accuracy, macro F1 or RSA value per
+  subject and condition, random seeds averaged within subject. Wilcoxon signed-rank tests with
+  Cohen's d_z, rank-biserial correlations and t-based 95% CIs; Holm correction within the
+  primary family (main window and layer, fixed in advance) and within each exploratory family.
+  RSA against decoding across layers: within-subject Spearman correlations tested over subjects.
+  Tables in `results/summary/` (`stats_primary.csv`, `stats_exploratory.csv`, `summary_*.csv`),
+  figures in `results/figures/` (PDF, SVG, 600-dpi PNG; style in
+  `src/ubm_cross_modal/figures.mplstyle`).
 
 **Pretraining overlap:** `Ds000117` is in UBM's MEG pretraining corpus (`configs/meg.yaml` of
 `universal-brain`, extended set, not held out), and the released checkpoints were trained on
@@ -206,10 +222,10 @@ src/ubm_cross_modal/
   decoding.py        grouped folds, logistic regression, within/cross-modal predictions
   rsa.py             RDMs, EEG/MEG RSA, controls
   experiments.py     per-subject runs of the experiments, collection
-  stats.py           subject-level CIs and tests
-  figures.py         experiment figures
+  stats.py           subject-level CIs, tests, effect sizes, correlations
+  figures.py         figures; figures.mplstyle holds the shared style
 scripts/             setup.sh, download.py, preprocess.py, extract.py, analyze.py, *.sbatch
-notebooks/           01_dataset, 02_preprocessing, 03_ubm_validation, 04_results
+notebooks/           01_dataset, 02_preprocessing, 03_ubm_validation, 04_results, 05_validation
 tests/               pytest suite
 logs/                Slurm logs (git-ignored)
 ```
@@ -218,6 +234,7 @@ logs/                Slurm logs (git-ignored)
 
 Implemented: environment, configuration, W&B setup, dataset download and loading, dataset
 exploration, conventional EEG/MEG preprocessing, UBM representation extraction, and the seven
-experiments (decoding, baselines, window and motor controls, RSA) with statistics and figures.
+experiments (decoding, baselines, window and motor controls, RSA) with leakage and drift
+controls, validation, statistics and figures.
 
 Not yet implemented: CKA.

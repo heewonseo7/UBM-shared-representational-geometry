@@ -1,36 +1,32 @@
-"""Figures of the seven experiments from subject-level score tables (one row per subject and
-condition); means with 95% confidence intervals over subjects."""
+"""Figures of the seven experiments and the RSA-decoding relation, drawn from saved subject-level
+tables (one row per subject and condition) in the style of ``figures.mplstyle``: means with
+t-based 95% confidence intervals over subjects, subjects as points."""
 
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.colors import to_rgba
 from matplotlib.figure import Figure
+from matplotlib.patches import Patch
 
 from ubm_cross_modal.stats import summarize
 
+STYLE = Path(__file__).with_name("figures.mplstyle")
 CHANCE = 1 / 3
+GRAY = "#808080"
 COLORS = {
-    "pretrained": "#1f4e79",
-    "random": "#8c8c8c",
-    "conventional": "#c55a11",
-    "response_time": "#7030a0",
+    "pretrained": "#1F77B4",
+    "random": "#D62728",
+    "conventional": "#2CA02C",
+    "extra": "#9467BD",
+    "extra2": "#FF7F0E",
 }
-PAIRS = [("eeg", "eeg"), ("meg", "meg"), ("eeg", "meg"), ("meg", "eeg")]
-STYLE = {
-    "font.size": 8,
-    "axes.titlesize": 8,
-    "axes.labelsize": 8,
-    "legend.fontsize": 7,
-    "xtick.labelsize": 7,
-    "ytick.labelsize": 7,
-    "axes.spines.top": False,
-    "axes.spines.right": False,
-    "savefig.dpi": 300,
-    "savefig.bbox": "tight",
-    "pdf.fonttype": 42,
-}
+MARKERS = {"pretrained": "o", "random": "s", "conventional": "^", "extra": "D", "extra2": "v"}
+LINES = {"pretrained": "-", "random": "--", "conventional": "-.", "extra": ":", "extra2": "-."}
+LABELS = {"pretrained": "pretrained UBM", "random": "random UBM", "conventional": "conventional"}
+DURATIONS = [0.5, 1, 2, 4, 8]
 
 
 def pair_label(train: str, test: str) -> str:
@@ -39,228 +35,408 @@ def pair_label(train: str, test: str) -> str:
 
 def save(fig: Figure, folder: Path, name: str) -> None:
     folder.mkdir(parents=True, exist_ok=True)
-    for suffix in (".pdf", ".png"):
-        fig.savefig(folder / f"{name}{suffix}", bbox_inches="tight")
-
-
-def _band(ax, df, x, value, color, label, style="-"):
-    s = summarize(df, value, [x]).sort_values(x)
-    ax.plot(s[x], s["mean"], style, color=color, label=label, lw=1.2, marker="o", ms=2.5)
-    ax.fill_between(s[x], s.ci_low, s.ci_high, color=color, alpha=0.2, lw=0)
+    with plt.style.context(STYLE):
+        for suffix in (".pdf", ".svg", ".png"):
+            fig.savefig(folder / f"{name}{suffix}")
 
 
 def _chance(ax, level=CHANCE):
-    ax.axhline(level, color="k", lw=0.6, ls=":", zorder=0)
+    ax.axhline(level, color=GRAY, lw=0.9, ls="--", zorder=1)
 
 
-def _points(ax, values, x, color, jitter=0.08):
-    values = np.asarray(values)
-    rng = np.random.default_rng(0)
-    ax.scatter(
-        x + rng.uniform(-jitter, jitter, len(values)), values, s=5, color=color, alpha=0.5, lw=0
-    )
-    mean = values.mean()
-    half = 1.96 * values.std(ddof=1) / np.sqrt(len(values))
-    ax.errorbar(x, mean, yerr=half, fmt="o", color=color, ms=4, capsize=2, lw=1, zorder=3)
+def _chance_handle():
+    return plt.Line2D([], [], color=GRAY, ls="--", label="chance")
 
 
-def within_cross(scores: pd.DataFrame, metric: str = "balanced_accuracy") -> Figure:
-    """Experiments 1-2: decoding at the main layer for each train → test pair; cross-modal
-    pairs raw and with label-free alignment. ``scores``: model in pretrained / random."""
-    conditions = [(t, s, "raw") for t, s in PAIRS] + [(t, s, "aligned") for t, s in PAIRS[2:]]
-    with plt.rc_context(STYLE):
-        fig, ax = plt.subplots(figsize=(6.0, 2.6))
-        for i, (train, test, variant) in enumerate(conditions):
-            for j, model in enumerate(["pretrained", "random"]):
-                sel = scores[
-                    (scores.train == train) & (scores.test == test) & (scores.variant == variant)
-                ]
-                values = sel[sel.model == model].groupby("subject")[metric].mean()
-                _points(ax, values, i + (j - 0.5) * 0.35, COLORS[model])
-        _chance(ax)
-        labels = [
-            pair_label(t, s) + ("\naligned" if v == "aligned" else "") for t, s, v in conditions
-        ]
-        ax.set_xticks(range(len(conditions)), labels)
-        ax.set_ylabel(metric.replace("_", " "))
-        handles = [
-            plt.Line2D([], [], marker="o", ls="", color=COLORS[m], label=m)
-            for m in ("pretrained", "random")
-        ]
-        ax.legend(handles=handles, frameon=False, loc="upper right")
-    return fig
+def _panel(ax, letter):
+    ax.text(-0.02, 1.02, letter, transform=ax.transAxes, ha="right", va="bottom", fontsize=9,
+            fontweight="bold")  # fmt: skip
 
 
-def layers(scores: pd.DataFrame, metric: str = "balanced_accuracy") -> Figure:
-    """Experiment 3: decoding across layers, pretrained and random (seeds averaged)."""
-    with plt.rc_context(STYLE):
-        fig, axes = plt.subplots(1, 4, figsize=(7.2, 2.0), sharey=True)
-        for ax, (train, test) in zip(axes, PAIRS, strict=True):
-            sel = scores[(scores.train == train) & (scores.test == test)]
-            for model in ("pretrained", "random"):
-                for variant, style in (("raw", "-"), ("aligned", "--")):
-                    part = sel[(sel.model == model) & (sel.variant == variant)]
-                    if len(part):
-                        part = part.groupby(["subject", "layer"], as_index=False)[metric].mean()
-                        label = model + (" (aligned)" if variant == "aligned" else "")
-                        _band(ax, part, "layer", metric, COLORS[model], label, style)
-            _chance(ax)
-            ax.set(title=pair_label(train, test), xlabel="layer")
-        axes[0].set_ylabel(metric.replace("_", " "))
-        axes[1].legend(frameon=False, loc="lower right", fontsize=6)
-    return fig
+def _summary(values) -> pd.Series:
+    return summarize(pd.DataFrame({"v": np.asarray(values, float), "g": 0}), "v", ["g"]).iloc[0]
 
 
-def baselines(scores: pd.DataFrame, metric: str = "balanced_accuracy") -> Figure:
-    """Experiment 4: pretrained, each random seed, and conventional features."""
-    conditions = [
-        ("eeg", "eeg", "raw"),
-        ("meg", "meg", "raw"),
-        ("eeg", "meg", "aligned"),
-        ("meg", "eeg", "aligned"),
+def _band(ax, df, x, value, model, label=None, ls=None, marker=None, color=None):
+    s = summarize(df, value, [x]).sort_values(x)
+    color = color or COLORS[model]
+    ax.plot(s[x], s["mean"], ls=ls or LINES[model], marker=marker or MARKERS[model], ms=3.5,
+            color=color, label=label or LABELS.get(model, model), zorder=3)  # fmt: skip
+    ax.fill_between(s[x], s.ci_low, s.ci_high, color=color, alpha=0.20, lw=0, zorder=2)
+
+
+def _points(ax, values, x, model, width=0.12, color=None, marker=None):
+    """Subjects as jittered points; mean with its 95% confidence interval."""
+    values = np.asarray(values, dtype=float)
+    color, marker = color or COLORS[model], marker or MARKERS[model]
+    s = _summary(values)
+    jitter = np.random.default_rng(0).uniform(-width, width, len(values))
+    ax.scatter(x + jitter, values, s=7, color=color, alpha=0.45, lw=0, marker=marker, zorder=2)
+    ax.errorbar(x, s["mean"], yerr=[[s["mean"] - s.ci_low], [s.ci_high - s["mean"]]],
+                fmt=marker, color=color, mec="black", mew=0.5, ms=5, lw=1.2, zorder=4)  # fmt: skip
+
+
+def _handles(models):
+    return [
+        plt.Line2D([], [], color=COLORS[m], marker=MARKERS[m], ls=LINES[m], label=LABELS[m])
+        for m in models
     ]
-    sources = list(dict.fromkeys(scores.source))
-    with plt.rc_context(STYLE):
-        fig, ax = plt.subplots(figsize=(6.0, 2.6))
-        width = 0.8 / len(sources)
+
+
+def within(main: pd.DataFrame, confusion: dict[str, pd.DataFrame]) -> Figure:
+    """Figure 1: within-modality decoding by the pretrained UBM (main window and layer).
+    ``main``: subject, modality, balanced_accuracy, macro_f1; ``confusion``: row-normalized
+    confusion matrices (true x predicted) by modality."""
+    with plt.style.context(STYLE):
+        fig, axes = plt.subplots(1, 4, figsize=(7.2, 2.3), width_ratios=[1, 1, 1.15, 1.15])
+        metrics = [("balanced_accuracy", "balanced accuracy"), ("macro_f1", "macro F1")]
+        for ax, (metric, label), letter in zip(axes[:2], metrics, "ab", strict=True):
+            wide = main.pivot(index="subject", columns="modality", values=metric)
+            for _, row in wide.iterrows():
+                ax.plot([0, 1], row[["eeg", "meg"]], color=GRAY, lw=0.4, alpha=0.6, zorder=1)
+            for x, m in enumerate(["eeg", "meg"]):
+                _points(ax, wide[m], x, "pretrained", width=0.04)
+            _chance(ax)
+            ax.set(xticks=[0, 1], xticklabels=["EEG", "MEG"], xlim=(-0.5, 1.5),
+                   ylim=(0.28, 0.65), ylabel=label, xlabel="trained and tested on")  # fmt: skip
+            _panel(ax, letter)
+        axes[1].legend(handles=_handles(["pretrained"]) + [_chance_handle()], loc="lower right")
+        for ax, modality, letter in zip(axes[2:], ("eeg", "meg"), "cd", strict=True):
+            matrix = confusion[modality]
+            image = ax.imshow(matrix.to_numpy(), cmap="viridis", vmin=0, vmax=0.7)
+            for (i, j), v in np.ndenumerate(matrix.to_numpy()):
+                ax.text(j, i, f"{v:.2f}", ha="center", va="center", fontsize=6,
+                        color="white" if v < 0.45 else "black")  # fmt: skip
+            names = [c[:4] + "." for c in matrix.columns]
+            ax.set(xticks=range(3), yticks=range(3), xticklabels=names, yticklabels=names,
+                   xlabel="predicted", ylabel="true", title=pair_label(modality, modality))  # fmt: skip
+            ax.grid(False)
+            _panel(ax, letter)
+        fig.colorbar(image, ax=axes[3], shrink=0.8, label="share of true class")
+    return fig
+
+
+def cross(main: pd.DataFrame) -> Figure:
+    """Figure 2: within- and cross-modality decoding, pretrained and random UBM (seeds averaged).
+    ``main``: subject, model, train, test, variant, balanced_accuracy."""
+    conditions = [
+        ("eeg", "eeg", "raw"), ("eeg", "meg", "raw"), ("eeg", "meg", "aligned"),
+        ("meg", "meg", "raw"), ("meg", "eeg", "raw"), ("meg", "eeg", "aligned"),
+    ]  # fmt: skip
+    with plt.style.context(STYLE):
+        fig, (ax, bx) = plt.subplots(1, 2, figsize=(7.2, 2.6), width_ratios=[2.6, 1])
         for i, (train, test, variant) in enumerate(conditions):
-            sel = scores[
-                (scores.train == train) & (scores.test == test) & (scores.variant == variant)
-            ]
-            for j, source in enumerate(sources):
-                values = sel[sel.source == source][metric]
-                if len(values):
-                    color = COLORS["random" if source.startswith("random") else source]
-                    _points(
-                        ax, values, i + (j - (len(sources) - 1) / 2) * width, color, jitter=0.03
-                    )
+            sel = main[(main.train == train) & (main.test == test) & (main.variant == variant)]
+            for j, model in enumerate(["pretrained", "random"]):
+                values = sel[sel.model == model].set_index("subject").balanced_accuracy
+                _points(ax, values, i + (j - 0.5) * 0.36, model)
+        ax.axvline(2.5, color="black", lw=0.6)
         _chance(ax)
-        ax.set_xticks(
-            range(len(conditions)),
-            [pair_label(t, s) + ("\naligned" if v == "aligned" else "") for t, s, v in conditions],
+        labels = [f"{pair_label(t, s)}\n{'' if t == s else v}" for t, s, v in conditions]
+        ax.set(xticks=range(6), xticklabels=labels, ylabel="balanced accuracy")
+        ax.legend(
+            handles=_handles(["pretrained", "random"]) + [_chance_handle()], loc="upper right"
         )
-        ax.set_ylabel(metric.replace("_", " "))
-        ax.set_title("left to right: " + ", ".join(sources), loc="left")
+        _panel(ax, "a")
+        sel = main[(main.model == "pretrained") & (main.train != main.test)]
+        for variant, model in (("raw", "extra"), ("aligned", "pretrained")):
+            wide = sel[sel.variant == variant].pivot(
+                index="subject", columns="train", values="balanced_accuracy"
+            )
+            bx.scatter(wide.eeg, wide.meg, s=14, color=COLORS[model], marker=MARKERS[model],
+                       ec="black", lw=0.3, zorder=3, label=variant)  # fmt: skip
+        low, high = 0.26, 0.43
+        bx.plot([low, high], [low, high], color=GRAY, lw=0.8, ls=":")
+        bx.axhline(CHANCE, color=GRAY, ls="--", lw=0.9)
+        bx.axvline(CHANCE, color=GRAY, ls="--", lw=0.9)
+        bx.set(xlim=(low, high), ylim=(low, high), aspect="equal", title="pretrained UBM",
+               xlabel="EEG → MEG", ylabel="MEG → EEG")  # fmt: skip
+        bx.legend(loc="upper left", fontsize=6)
+        _panel(bx, "b")
     return fig
 
 
-def durations(
-    scores: pd.DataFrame, subsets: pd.DataFrame, metric: str = "balanced_accuracy"
-) -> Figure:
-    """Experiment 5: decoding by window length (top), and for the pretrained model by the next
-    stimulus' category: concordant or discordant (bottom)."""
-    with plt.rc_context(STYLE):
-        fig, axes = plt.subplots(2, 2, figsize=(5.0, 4.0), sharex=True, sharey="row")
-        for col, modality in enumerate(("eeg", "meg")):
-            ax = axes[0, col]
-            sel = scores[(scores.train == modality) & (scores.test == modality)]
+def layers(scores: pd.DataFrame, tests: pd.DataFrame) -> Figure:
+    """Figure 3: decoding across layers. ``scores``: subject, model, train, test, variant, layer,
+    balanced_accuracy; ``tests``: train, test, variant, layer, p_holm of pretrained - random."""
+    pairs = [("eeg", "eeg"), ("meg", "meg"), ("eeg", "meg"), ("meg", "eeg")]
+    with plt.style.context(STYLE):
+        fig, axes = plt.subplots(1, 4, figsize=(7.2, 2.4), sharey=True)
+        for ax, (train, test), letter in zip(axes, pairs, "abcd", strict=True):
+            sel = scores[(scores.train == train) & (scores.test == test)]
+            variants = ["raw"] if train == test else ["raw", "aligned"]
             for model in ("pretrained", "random"):
-                part = (
-                    sel[sel.model == model]
-                    .groupby(["subject", "duration"], as_index=False)[metric]
-                    .mean()
-                )
-                _band(ax, part, "duration", metric, COLORS[model], model)
-            _chance(ax)
-            ax.set_title(pair_label(modality, modality))
-            ax = axes[1, col]
-            sel = subsets[(subsets.train == modality) & (subsets.test == modality)]
-            for neighbor, style in (("concordant", "-"), ("discordant", "--")):
-                part = sel[sel.neighbor == neighbor]
-                _band(
-                    ax,
-                    part,
-                    "duration",
-                    metric,
-                    COLORS["pretrained"],
-                    f"next stimulus {neighbor}",
-                    style,
-                )
-            _chance(ax)
-            ax.set_xlabel("window from onset (s)")
-            ax.set_xscale("log", base=2)
-            ax.set_xticks([0.5, 1, 2, 4, 8], ["0.5", "1", "2", "4", "8"])
-        axes[0, 0].set_ylabel(metric.replace("_", " "))
-        axes[1, 0].set_ylabel(metric.replace("_", " ") + "\n(pretrained)")
-        axes[0, 0].legend(frameon=False)
-        axes[1, 0].legend(frameon=False)
-    return fig
-
-
-def motor(scores: pd.DataFrame, metric: str = "balanced_accuracy") -> Figure:
-    """Experiment 6: matched trials (response after the pre-response window), windows from
-    stimulus onset; response time alone as a reference."""
-    rt = scores[scores.model == "response_time"][metric]
-    with plt.rc_context(STYLE):
-        fig, axes = plt.subplots(1, 2, figsize=(5.0, 2.2), sharey=True)
-        for ax, modality in zip(axes, ("eeg", "meg"), strict=True):
-            sel = scores[(scores.train == modality) & (scores.test == modality)]
-            for model in ("pretrained", "random", "conventional"):
-                part = (
-                    sel[sel.model == model]
-                    .groupby(["subject", "duration"], as_index=False)[metric]
-                    .mean()
-                )
-                if len(part):
-                    _band(ax, part, "duration", metric, COLORS[model], model)
-            mean = rt.mean()
-            ax.axhspan(mean - 1.96 * rt.std(ddof=1) / np.sqrt(len(rt)), mean + 1.96 * rt.std(ddof=1) / np.sqrt(len(rt)),
-                       color=COLORS["response_time"], alpha=0.15, lw=0, label="response time only")  # fmt: skip
+                for variant in variants:
+                    aligned = variant == "aligned"
+                    _band(ax, sel[(sel.model == model) & (sel.variant == variant)], "layer",
+                          "balanced_accuracy", model,
+                          label=f"{LABELS[model]}{', aligned' if aligned else ''}",
+                          ls=":" if aligned else LINES[model],
+                          marker="x" if aligned else MARKERS[model])  # fmt: skip
+            for variant, y in (("raw", 0.575), ("aligned", 0.56)):
+                t = tests[
+                    (tests.train == train) & (tests.test == test) & (tests.variant == variant)
+                ]
+                significant = t[t.p_holm < 0.05].layer
+                ax.scatter(significant, np.full(len(significant), y), marker="*" if variant == "raw" else "+",
+                           s=16, color="black", lw=0.8)  # fmt: skip
             _chance(ax)
             ax.set(
-                title=pair_label(modality, modality),
-                xlabel="window from onset (s)",
-                xticks=[0.5, 1, 2],
+                title=pair_label(train, test),
+                xlabel="layer",
+                xticks=[0, 3, 6, 9, 12],
+                ylim=(0.3, 0.59),
             )
-        axes[0].set_ylabel(metric.replace("_", " "))
-        axes[0].legend(frameon=False)
+            _panel(ax, letter)
+        axes[0].set_ylabel("balanced accuracy")
+        marks = [plt.Line2D([], [], marker="*", color="black", ls="", label="pretrained > random, Holm p < .05"),
+                 plt.Line2D([], [], marker="+", color="black", ls="", label="same, aligned")]  # fmt: skip
+        handles, _ = axes[2].get_legend_handles_labels()
+        fig.legend(handles=handles + marks + [_chance_handle()], loc="outside lower center",
+                   ncol=4, fontsize=6)  # fmt: skip
     return fig
 
 
-def rsa_layers(null: pd.DataFrame) -> Figure:
-    """Experiment 7: EEG/MEG RSA of matching layers on the same trials and across
-    presentations; dotted: the shuffled-trial null (95th percentile)."""
-    with plt.rc_context(STYLE):
-        fig, axes = plt.subplots(1, 2, figsize=(5.0, 2.2), sharey=True)
-        for ax, control in zip(axes, ("same_trial", "cross_presentation"), strict=True):
-            sel = null[null.control == control]
-            for model in ("pretrained", "random"):
-                part = (
-                    sel[sel.model == model]
-                    .groupby(["subject", "layer"], as_index=False)[["rho", "null_95"]]
-                    .mean()
+def baselines(sources: pd.DataFrame, differences: pd.DataFrame) -> Figure:
+    """Figure 4: pretrained UBM, each random seed and conventional features (within-modality,
+    main window), and paired subject differences. ``sources``: subject, source, modality,
+    balanced_accuracy; ``differences``: subject, modality, comparison, difference."""
+    order = [("pretrained", "pretrained", 1.0), ("random0", "random", 1.0), ("random1", "random", 0.7),
+             ("random2", "random", 0.45), ("conventional", "conventional", 1.0)]  # fmt: skip
+    with plt.style.context(STYLE):
+        fig, (ax, bx) = plt.subplots(1, 2, figsize=(7.2, 2.7), width_ratios=[1.5, 1])
+        for i, modality in enumerate(["eeg", "meg"]):
+            sel = sources[sources.modality == modality]
+            for j, (source, model, alpha) in enumerate(order):
+                values = sel[sel.source == source].set_index("subject").balanced_accuracy
+                _points(
+                    ax, values, i * 6 + j, model, width=0.15, color=to_rgba(COLORS[model], alpha)
                 )
-                _band(ax, part, "layer", "rho", COLORS[model], model)
-                s = part.groupby("layer").null_95.mean()
-                ax.plot(s.index, s.values, ":", color=COLORS[model], lw=0.8)
-            conventional = sel[sel.model == "conventional"].rho
-            if len(conventional):
-                _points(ax, conventional, 13.5, COLORS["conventional"], jitter=0.15)
-            ax.axhline(0, color="k", lw=0.6, zorder=0)
-            ax.set(title=control.replace("_", " "), xlabel="layer (conventional at right)")
-        axes[0].set_ylabel("EEG/MEG RDM Spearman ρ")
-        axes[0].legend(frameon=False)
+            ax.text(i * 6 + 2, 0.735, pair_label(modality, modality), ha="center")
+        _chance(ax)
+        ax.set(
+            xticks=[j + 6 * i for i in range(2) for j in range(5)],
+            ylabel="balanced accuracy",
+            ylim=(0.22, 0.77),
+        )
+        ax.set_xticklabels(
+            ["pre.", "rand. 0", "rand. 1", "rand. 2", "conv."] * 2, rotation=45, ha="right"
+        )
+        ax.legend(handles=_handles(["pretrained", "random", "conventional"]) + [_chance_handle()],
+                  loc="lower center", ncol=4, fontsize=6)  # fmt: skip
+        _panel(ax, "a")
+        comparisons = list(dict.fromkeys(differences.comparison))
+        for i, comparison in enumerate(comparisons):
+            for j, (modality, model) in enumerate((("eeg", "extra"), ("meg", "extra2"))):
+                d = differences[
+                    (differences.comparison == comparison) & (differences.modality == modality)
+                ]
+                _points(bx, d.difference, i + (j - 0.5) * 0.35, model, width=0.07)
+        bx.axhline(0, color=GRAY, lw=0.9, ls="--")
+        bx.set(xticks=range(len(comparisons)), ylabel="paired difference, balanced accuracy")
+        bx.set_xticklabels([c.replace(" - ", " −\n") for c in comparisons])
+        bx.legend(handles=[plt.Line2D([], [], color=COLORS[m], marker=MARKERS[m], ls="", label=label)
+                           for m, label in (("extra", "EEG"), ("extra2", "MEG"))], loc="lower left")  # fmt: skip
+        _panel(bx, "b")
     return fig
 
 
-def rsa_cross_layer(matrices: pd.DataFrame) -> Figure:
-    """Experiment 7: EEG layer x MEG layer RSA averaged over subjects."""
-    controls = ("same_trial", "cross_presentation")
-    models = ("pretrained", "random")
-    with plt.rc_context(STYLE):
-        fig, axes = plt.subplots(
-            len(models), len(controls), figsize=(6.4, 4.8), constrained_layout=True
+def durations(scores: pd.DataFrame, subsets: pd.DataFrame, soa: float) -> Figure:
+    """Figure 5: decoding by window length (within-modality, main layer), and the pretrained UBM
+    split by whether the next stimulus shares the trial's category. ``scores``: subject, model,
+    modality, duration, balanced_accuracy; ``subsets``: subject, modality, duration, neighbor,
+    balanced_accuracy; ``soa``: shortest stimulus onset asynchrony (s)."""
+    neighbors = [("concordant", "extra", "next stimulus: same category"),
+                 ("discordant", "extra2", "next stimulus: other category")]  # fmt: skip
+    with plt.style.context(STYLE):
+        fig, axes = plt.subplots(2, 2, figsize=(6.0, 4.6), sharex=True)
+        for col, modality in enumerate(["eeg", "meg"]):
+            ax, bx = axes[0, col], axes[1, col]
+            for model in ("pretrained", "random", "conventional"):
+                _band(ax, scores[(scores.model == model) & (scores.modality == modality)],
+                      "duration", "balanced_accuracy", model)  # fmt: skip
+            for neighbor, model, label in neighbors:
+                _band(bx, subsets[(subsets.modality == modality) & (subsets.neighbor == neighbor)],
+                      "duration", "balanced_accuracy", model, label=label)  # fmt: skip
+            for a in (ax, bx):
+                a.axvspan(soa, 9, color=GRAY, alpha=0.12, lw=0, zorder=0)
+                _chance(a)
+                a.set(xscale="log", xlim=(0.42, 9))
+                a.set_xticks(DURATIONS, ["0.5", "1", "2", "4", "8"])
+                a.minorticks_off()
+            ax.set_title(pair_label(modality, modality))
+            bx.set_xlabel("window from stimulus onset (s)")
+            _panel(ax, "ab"[col])
+            _panel(bx, "cd"[col])
+        axes[0, 0].set_ylabel("balanced accuracy")
+        axes[1, 0].set_ylabel("balanced accuracy, pretrained UBM")
+        shade = Patch(color=GRAY, alpha=0.25, label="next stimulus can be in window")
+        axes[0, 1].legend(handles=_handles(["pretrained", "random", "conventional"]) + [shade, _chance_handle()],
+                          loc="upper right", fontsize=6)  # fmt: skip
+        axes[1, 1].legend(loc="lower left", fontsize=6)
+    return fig
+
+
+def motor(scores: pd.DataFrame, references: pd.DataFrame, leakage: pd.DataFrame) -> Figure:
+    """Figure 6: motor-response control and leakage from outside the window. ``scores``: subject,
+    model, modality, duration, balanced_accuracy on trials whose single response comes 0.1 s or
+    more after the 0.5-s window; ``references``: subject, reference, balanced_accuracy of
+    behaviour-only decoders; ``leakage``: subject, model, modality, duration, balanced_accuracy
+    for the next stimulus's category, model "current_category" being its reference."""
+    with plt.style.context(STYLE):
+        fig, axes = plt.subplots(1, 3, figsize=(7.2, 2.6), width_ratios=[1, 1, 1.3])
+        refs = list(dict.fromkeys(references.reference))
+        for ax, modality, letter in zip(axes[:2], ("eeg", "meg"), "ab", strict=True):
+            for model in ("pretrained", "random", "conventional"):
+                _band(ax, scores[(scores.model == model) & (scores.modality == modality)],
+                      "duration", "balanced_accuracy", model)  # fmt: skip
+            for reference, model in zip(refs, ("extra", "extra2"), strict=False):
+                s = _summary(references[references.reference == reference].balanced_accuracy)
+                ax.axhspan(s.ci_low, s.ci_high, color=COLORS[model], alpha=0.20, lw=0)
+                ax.axhline(s["mean"], color=COLORS[model], lw=1.0, ls=LINES[model])
+            _chance(ax)
+            ax.set(title=pair_label(modality, modality), xlabel="window from stimulus onset (s)",
+                   xticks=[0.5, 1, 2], ylim=(0.3, 0.7))  # fmt: skip
+            _panel(ax, letter)
+        axes[0].set_ylabel("balanced accuracy")
+        behaviour = [plt.Line2D([], [], color=COLORS[m], ls=LINES[m], label=r)
+                     for m, r in zip(("extra", "extra2"), refs, strict=False)]  # fmt: skip
+        axes[1].legend(handles=_handles(["pretrained", "random", "conventional"]) + behaviour + [_chance_handle()],
+                       loc="upper right", fontsize=5.5)  # fmt: skip
+        cx = axes[2]
+        groups = [(m, d) for m in ("pretrained", "random", "conventional") for d in (0.5, 1.0)]
+        for i, (model, duration) in enumerate(groups):
+            for j, modality in enumerate(["eeg", "meg"]):
+                part = leakage[
+                    (leakage.model == model)
+                    & (leakage.duration == duration)
+                    & (leakage.modality == modality)
+                ]
+                _points(cx, part.balanced_accuracy, i + (j - 0.5) * 0.36, model, width=0.06,
+                        marker="o" if modality == "eeg" else "s")  # fmt: skip
+        s = _summary(leakage[leakage.model == "current_category"].balanced_accuracy)
+        cx.axhspan(s.ci_low, s.ci_high, color=COLORS["extra"], alpha=0.20, lw=0)
+        cx.axhline(s["mean"], color=COLORS["extra"], ls=":", label="current category only")
+        _chance(cx)
+        cx.set(xticks=range(len(groups)), ylabel="balanced accuracy, next stimulus",
+               title="next stimulus's category (EEG ●, MEG ■)")  # fmt: skip
+        cx.set_xticklabels([f"{m[:4]}.\n{d:g} s" for m, d in groups], fontsize=6)
+        cx.legend(
+            handles=[cx.get_legend_handles_labels()[0][0], _chance_handle()],
+            loc="upper right",
+            fontsize=6,
         )
-        for row, model in enumerate(models):
-            for col, control in enumerate(controls):
-                sel = matrices[(matrices.model == model) & (matrices.control == control)]
-                grid = sel.groupby(["eeg_layer", "meg_layer"]).rho.mean().unstack()
-                ax = axes[row, col]
-                image = ax.imshow(grid.to_numpy(), origin="lower", cmap="viridis")
-                fig.colorbar(image, ax=ax, shrink=0.8, label="ρ")
+        _panel(cx, "c")
+    return fig
+
+
+def rsa(diagonal: pd.DataFrame, nulls: pd.DataFrame, matrices: pd.DataFrame) -> Figure:
+    """Figure 7: EEG/MEG representational similarity. ``diagonal``: subject, model, control,
+    layer, rho, rho_shifted (matching layers; conventional at layer 0); ``nulls``: control,
+    layer, null_95 (pretrained, mean over subjects); ``matrices``: model, control, eeg_layer,
+    meg_layer, rho (mean over subjects)."""
+    controls = [
+        ("same_trial", "same trial"),
+        ("cross_presentation", "other presentation of the image"),
+    ]
+    with plt.style.context(STYLE):
+        fig, axes = plt.subplots(2, 3, figsize=(7.2, 4.8), width_ratios=[1.4, 1, 1])
+        for row, (control, title) in enumerate(controls):
+            ax = axes[row, 0]
+            sel = diagonal[diagonal.control == control]
+            for model in ("pretrained", "random"):
+                part = sel[sel.model == model]
+                _band(ax, part, "layer", "rho", model)
+                _band(ax, part, "layer", "rho_shifted", model, label=f"{LABELS[model]}, time-shifted pairs",
+                      ls=":", marker="x", color=to_rgba(COLORS[model], 0.6))  # fmt: skip
+            _points(ax, sel[sel.model == "conventional"].rho, 14.5, "conventional", width=0.15)
+            null = nulls[nulls.control == control].sort_values("layer")
+            ax.plot(
+                null.layer,
+                null.null_95,
+                color=GRAY,
+                ls="--",
+                lw=0.9,
+                label="shuffled-trial 95th pct.",
+            )
+            ax.axhline(0, color="black", lw=0.6)
+            ax.set(title=title, ylabel="EEG–MEG RDM Spearman ρ", xticks=[0, 3, 6, 9, 12, 14.5])
+            ax.set_xticklabels(["0", "3", "6", "9", "12", "conv."])
+            ax.set_xlabel("layer")
+            _panel(ax, "ad"[row])
+            ax.set_xlim(-0.8, 15.3)
+            grids = {m: matrices[(matrices.model == m) & (matrices.control == control)]
+                     .pivot(index="eeg_layer", columns="meg_layer", values="rho").to_numpy()
+                     for m in ("pretrained", "random")}  # fmt: skip
+            grid, diff = grids["pretrained"], grids["pretrained"] - grids["random"]
+            signed = grid.min() < 0
+            bound = np.abs(grid).max()
+            image = axes[row, 1].imshow(grid, origin="lower", cmap="RdBu_r" if signed else "viridis",
+                                        vmin=-bound if signed else 0, vmax=bound)  # fmt: skip
+            fig.colorbar(image, ax=axes[row, 1], shrink=0.75, label="ρ")
+            bound = np.abs(diff).max()
+            image = axes[row, 2].imshow(
+                diff, origin="lower", cmap="RdBu_r", vmin=-bound, vmax=bound
+            )
+            fig.colorbar(image, ax=axes[row, 2], shrink=0.75, label="Δρ")
+            letters = "bc" if row == 0 else "ef"
+            for ax, name, letter in zip(
+                axes[row, 1:], ("pretrained UBM", "pretrained − random"), letters, strict=True
+            ):
                 ax.set(
-                    title=f"{model}, {control.replace('_', ' ')}",
                     xlabel="MEG layer",
                     ylabel="EEG layer",
+                    xticks=[0, 6, 12],
+                    yticks=[0, 6, 12],
+                    title=name,
                 )
+                ax.grid(False)
+                _panel(ax, letter)
+        handles, _ = axes[0, 0].get_legend_handles_labels()
+        conventional = plt.Line2D(
+            [], [], color=COLORS["conventional"], marker="^", ls="", label="conventional"
+        )
+        axes[0, 0].legend(handles=handles + [conventional], fontsize=5.5, loc="upper left")
+    return fig
+
+
+def rsa_decoding(layers_: pd.DataFrame, correlations: pd.DataFrame) -> Figure:
+    """Figure 8: matching-layer EEG/MEG RSA against cross-modality decoding across layers.
+    ``layers_``: subject, model, layer, rsa_same, rsa_cross, cross_decoding; ``correlations``:
+    subject, model, pairing, r (within-subject Spearman correlation over layers)."""
+    axes_ = [("rsa_same", "RSA, same trial (ρ)"), ("rsa_cross", "RSA, other presentation (ρ)")]
+    with plt.style.context(STYLE):
+        fig, axes = plt.subplots(1, 3, figsize=(7.2, 2.6), width_ratios=[1, 1, 1.2])
+        for ax, (x, xlabel), letter in zip(axes[:2], axes_, "ab", strict=True):
+            for model in ("pretrained", "random"):
+                m = layers_[layers_.model == model].groupby("layer")[[x, "cross_decoding"]].mean()
+                ax.plot(m[x], m.cross_decoding, ls=LINES[model], marker=MARKERS[model],
+                        color=COLORS[model], label=LABELS[model], ms=3.5)  # fmt: skip
+                for layer in (0, 6, 12):
+                    ax.annotate(str(layer), (m[x][layer], m.cross_decoding[layer]), fontsize=6,
+                                xytext=(3, 3), textcoords="offset points")  # fmt: skip
+            _chance(ax)
+            ax.set(xlabel=xlabel, ylabel="cross-modality decoding\n(aligned, mean of directions)")
+            _panel(ax, letter)
+        axes[0].legend(
+            handles=axes[0].get_legend_handles_labels()[0] + [_chance_handle()],
+            loc="lower right",
+            fontsize=6,
+        )
+        cx = axes[2]
+        pairings = list(dict.fromkeys(correlations.pairing))
+        for i, pairing in enumerate(pairings):
+            for j, model in enumerate(["pretrained", "random"]):
+                part = correlations[
+                    (correlations.pairing == pairing) & (correlations.model == model)
+                ]
+                _points(cx, part.r, i + (j - 0.5) * 0.36, model, width=0.07)
+        cx.axhline(0, color=GRAY, ls="--", lw=0.9)
+        cx.set(
+            xticks=range(len(pairings)),
+            ylabel="Spearman r over layers\n(one per subject)",
+            ylim=(-1.05, 1.05),
+        )
+        cx.set_xticklabels(pairings, fontsize=6, rotation=30, ha="right")
+        _panel(cx, "c")
     return fig

@@ -15,4 +15,4 @@ cd "$SLURM_SUBMIT_DIR"
 export MPLCONFIGDIR=${TMPDIR:-/tmp}/mpl JUPYTER_RUNTIME_DIR=${TMPDIR:-/tmp}/jupyter
 export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
 uv run --frozen jupyter nbconvert --to notebook --execute --inplace \
-    --ExecutePreprocessor.timeout=1800 "${1:-notebooks/01_dataset.ipynb}"
+    --ExecutePreprocessor.timeout=${NB_TIMEOUT:-1800} "${1:-notebooks/01_dataset.ipynb}"

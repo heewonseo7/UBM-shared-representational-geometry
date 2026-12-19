@@ -5,6 +5,7 @@ image always fall in the same partition."""
 import numpy as np
 import pandas as pd
 from omegaconf import DictConfig
+from sklearn.decomposition import PCA
 from sklearn.linear_model import LogisticRegressionCV
 from sklearn.metrics import balanced_accuracy_score, f1_score
 from sklearn.model_selection import StratifiedGroupKFold
@@ -22,14 +23,16 @@ def make_folds(y: np.ndarray, groups: np.ndarray, n_folds: int, seed: int) -> np
 
 
 def fit(X: np.ndarray, y: np.ndarray, groups: np.ndarray, cfg: DictConfig, seed: int):
-    """Standardization and logistic regression, its L2 strength chosen by grouped inner folds."""
+    """Standardization, optional PCA (``cfg.pca`` components) and logistic regression, its L2
+    strength chosen by grouped inner folds; every step is fitted on the training data."""
     inner = list(
         StratifiedGroupKFold(cfg.inner_folds, shuffle=True, random_state=seed).split(X, y, groups)
     )
     classifier = LogisticRegressionCV(
         alphas=list(cfg.alphas), cv=inner, scoring="balanced_accuracy", max_iter=cfg.max_iter
     )
-    return make_pipeline(StandardScaler(), classifier).fit(X, y)
+    reduce = [PCA(cfg.pca, random_state=seed)] if cfg.get("pca") else []
+    return make_pipeline(StandardScaler(), *reduce, classifier).fit(X, y)
 
 
 def decode(
@@ -55,7 +58,7 @@ def decode(
                 variants = {"raw": model.predict(Z[test])}
                 if target != source:
                     aligned = StandardScaler().fit(Z[train]).transform(Z[test])
-                    variants["aligned"] = model[-1].predict(aligned)
+                    variants["aligned"] = model[1:].predict(aligned)
                 for variant, predicted in variants.items():
                     rows.append(
                         pd.DataFrame(
