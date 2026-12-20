@@ -1,7 +1,7 @@
 """Main and supplementary figures, drawn from the saved subject-level tables in results/summary in
 the style of ``figures.mplstyle``: subjects as points, means with t-based 95% confidence intervals
 over subjects. ``python -m ubm_cross_modal.figures`` redraws them all into results/figures_final and
-the two compact manuscript figures into results/figures_manuscript."""
+the two compact report figures into results/figures_report."""
 
 from pathlib import Path
 
@@ -536,8 +536,8 @@ def _group_labels(ax, labels, positions):
     ax.grid(axis="x", visible=False)
 
 
-def manuscript_generalization(main, channels) -> Figure:
-    """Manuscript figure 1 (1-s window, layer 12). ``main``: subject, model, train, test, variant,
+def report_generalization(main, channels) -> Figure:
+    """Report figure 1 (1-s window, layer 12). ``main``: subject, model, train, test, variant,
     balanced_accuracy; ``channels``: subject, model, readout, layer, train, balanced_accuracy."""
     faded = 0.4
     with plt.style.context(STYLE):
@@ -586,8 +586,8 @@ def manuscript_generalization(main, channels) -> Figure:
     return fig
 
 
-def manuscript_alignment(rsa, correlations, relation) -> Figure:
-    """Manuscript figure 2 (layer 12; conventional features at layer 0). ``rsa``: subject, model,
+def report_alignment(rsa, correlations, relation) -> Figure:
+    """Report figure 2 (layer 12; conventional features at layer 0). ``rsa``: subject, model,
     control, rho, rho_matched, rho_shifted; ``correlations``: subject, model, pairing, r
     (Spearman over layers); ``relation``: model, rsa, decoding, mean_r, ci_low, ci_high
     (Fisher-z averages)."""
@@ -805,16 +805,16 @@ def render_all(cfg) -> dict[str, Figure]:
     channels = channels[channels.layer == layer].groupby(
         ["subject", "model", "readout", "train"], as_index=False).balanced_accuracy.mean()  # fmt: skip
     main_rsa = rsa[(rsa.layer == layer) | (rsa.model == "conventional")]
-    manuscript = {
-        "fig1_functional_generalization": manuscript_generalization(main, channels),
-        "fig2_representational_alignment": manuscript_alignment(
+    report = {
+        "fig1_functional_generalization": report_generalization(main, channels),
+        "fig2_representational_alignment": report_alignment(
             main_rsa, csv("subject_rsa_decoding_r"), csv("stats_rsa_decoding")
         ),  # fmt: skip
     }
-    for folder, group in ((A.figures_final, figures), (A.figures_manuscript, manuscript)):
+    for folder, group in ((A.figures_final, figures), (A.figures_report, report)):
         for name, fig in group.items():
             save(fig, resolve_path(folder), name)
-    return figures | manuscript
+    return figures | report
 
 
 if __name__ == "__main__":
