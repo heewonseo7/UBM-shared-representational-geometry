@@ -430,6 +430,54 @@ def rsa_components(parts, correlations) -> Figure:
     return fig
 
 
+def rsa_cka(rsa, rsa_parts, cka_time, cka_parts) -> Figure:
+    """Figure 6: RSA and debiased CKA side by side. Matching-layer EEG–MEG alignment on matched
+    and time-shifted pairs, and its parts at layer 12 (conventional: its only layer). ``rsa``,
+    ``cka_time``: subject, model, control, layer, {rho,cka}_matched, {rho,cka}_shifted;
+    ``rsa_parts``, ``cka_parts``: subject, model, layer, drift, stimulus, trial_level."""
+    controls = [("same_trial", "Same trial"), ("cross_presentation", "Other presentation")]
+    parts = [("drift", "Drift"), ("stimulus", "Stimulus-\nspecific"),
+             ("trial_level", "Trial-\nlevel")]  # fmt: skip
+    rows = [("abc", rsa, rsa_parts, "rho", "EEG–MEG RSA (ρ)"),
+            ("def", cka_time, cka_parts, "cka", "EEG–MEG debiased CKA")]  # fmt: skip
+    with plt.style.context(STYLE):
+        fig, ax = _mosaic("abc;def", (7.2, 4.8), width_ratios=[1, 1, 1.1])
+        for names, table, split, value, ylabel in rows:
+            for name, (control, title) in zip(names[:2], controls, strict=True):
+                sel = table[table.control == control]
+                for model in UBM:
+                    part = sel[sel.model == model]
+                    _band(ax[name], part, "layer", f"{value}_matched", model)
+                    _band(ax[name], part, "layer", f"{value}_shifted", model, ls=":", marker="x",
+                          color=to_rgba(COLORS[model], 0.6))  # fmt: skip
+                _points(ax[name], sel[sel.model == "conventional"][f"{value}_matched"], 14.5,
+                        "conventional", width=0.2)  # fmt: skip
+                ax[name].axhline(0, color="black", lw=0.5)
+                ax[name].set_xticks(LAYER_TICKS + [14.5], [*map(str, LAYER_TICKS), "Conv."])
+                ax[name].set(xlim=(-0.8, 15.4), xlabel="Layer" if names == "def" else None)
+                if names == "abc":
+                    ax[name].set_title(title)
+            ax[names[0]].set_ylabel(ylabel)
+            c = ax[names[2]]
+            for i, (column, _) in enumerate(parts):
+                for j, model in enumerate(MODELS):
+                    layer = 0 if model == "conventional" else 12
+                    values = split[(split.model == model) & (split.layer == layer)][column]
+                    _points(c, values, i + (j - 1) * 0.25, model, width=0.05)
+            c.axhline(0, color=GRAY, lw=0.8, ls="--")
+            _categorical(c, [label for _, label in parts] if names == "def" else [""] * 3)
+            c.tick_params(axis="x", length=0)
+            if names == "abc":
+                c.set_title("Parts at layer 12")
+        _legend(ax["a"], [
+            _handle("pretrained"),
+            _handle("random"),
+            _handle("conventional", ls=""),
+            Line2D([], [], color=GRAY, ls=":", marker="x", label="Time-shifted pairs"),
+        ], "upper left")  # fmt: skip
+    return fig
+
+
 def additional_decoding(main, by_source, differences, cross_main) -> Figure:
     """Figure S1: macro F1, each random seed, paired differences and the two transfer directions
     (1 s, layer 12). ``main``: subject, model, train, test, macro_f1; ``by_source``: subject,
@@ -792,6 +840,9 @@ def render_all(cfg) -> dict[str, Figure]:
         "fig5_rsa_components": rsa_components(
             csv("subject_rsa_parts"), csv("subject_rsa_decoding_r")
         ),  # fmt: skip
+        "fig6_rsa_cka": rsa_cka(
+            rsa, csv("subject_rsa_parts"), csv("subject_cka_time"), csv("subject_cka_parts")
+        ),
         "figS1_additional_decoding": additional_decoding(
             main, by_source, csv("subject_differences_exp4"), main
         ),  # fmt: skip

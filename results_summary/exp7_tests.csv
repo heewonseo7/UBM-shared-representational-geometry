@@ -1,0 +1,16 @@
+test,kind,statistic,p,mean_diff,p_holm
+pretrained same_trial > shuffled,paired,0.0,3.0517578125e-05,0.0775746495390835,0.000457763671875
+random same_trial > shuffled,paired,0.0,3.0517578125e-05,0.008110099989150368,0.000457763671875
+conventional same_trial > shuffled,paired,0.0,3.0517578125e-05,0.14391169696300998,0.000457763671875
+pretrained - random same_trial L12,paired,0.0,3.0517578125e-05,0.06947096755029417,0.000457763671875
+pretrained L12 - conventional same_trial,paired,5.0,0.00030517578125,-0.06640551572155602,0.00091552734375
+random L12 - conventional same_trial,paired,0.0,3.0517578125e-05,-0.1358764832718502,0.000457763671875
+pretrained cross_presentation > shuffled,paired,0.0,3.0517578125e-05,0.02977554811237561,0.000457763671875
+random cross_presentation > shuffled,paired,1.0,6.103515625e-05,0.007541055956543903,0.000457763671875
+conventional cross_presentation > shuffled,paired,0.0,3.0517578125e-05,0.008592033055216414,0.000457763671875
+pretrained - random cross_presentation L12,paired,0.0,3.0517578125e-05,0.022333432967749336,0.000457763671875
+pretrained L12 - conventional cross_presentation,paired,3.0,0.000152587890625,0.021174023734276782,0.0006103515625
+random L12 - conventional cross_presentation,paired,58.0,0.632171630859375,-0.0011594092334725537,1.0
+pretrained: same trial - cross presentation,paired,0.0,3.0517578125e-05,0.04775014747802345,0.000457763671875
+random: same trial - cross presentation,paired,56.0,0.5618896484375,0.0006126128954786076,1.0
+conventional: same trial - cross presentation,paired,0.0,3.0517578125e-05,0.13532968693385625,0.000457763671875

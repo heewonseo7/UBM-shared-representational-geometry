@@ -1,0 +1,18 @@
+,result
+UBM files (16 subjects x 6 runs x 4 models),384/384
+same trial ids across models,True
+"10 windows per file, (trials, 13, 768)",True
+non-finite values in representations,0
+windows = stimulus events fitting an 8-s window,True
+analysed trials = valid-pair trials,12756/12756
+subject outputs present,16/16
+stimuli split across folds,0
+category share per fold (min-max),0.307-0.354
+each condition predicts every trial exactly once,True
+decoding conditions per subject,[1564]
+one fold assignment for every condition,True
+motor subset keeps the main folds,True
+motor trials (min-max per subject),"[309, 844]"
+"same parameter names and shapes (pretrained, random)",True
+parameters (millions),85.4
+dummy balanced accuracy,"{'most_frequent': 0.333, 'stratified': 0.335, 'uniform': 0.333}"

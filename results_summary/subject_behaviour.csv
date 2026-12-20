@@ -1,0 +1,33 @@
+subject,reference,balanced_accuracy
+01,response time only,0.4238095238095238
+02,response time only,0.3170286896401546
+03,response time only,0.34920936925945867
+04,response time only,0.3574606053875294
+05,response time only,0.3400545847081347
+06,response time only,0.3553594410737268
+07,response time only,0.3333333333333333
+08,response time only,0.37778317541529627
+09,response time only,0.3940563940563941
+10,response time only,0.3254125408343658
+11,response time only,0.3228346673821342
+12,response time only,0.34202163624070314
+13,response time only,0.31732370458366743
+14,response time only,0.3631431947577613
+15,response time only,0.3167619672540932
+16,response time only,0.3261538461538462
+01,response time + hand,0.40641395060937874
+02,response time + hand,0.42887473460721864
+03,response time + hand,0.38018217231238655
+04,response time + hand,0.44010695187165777
+05,response time + hand,0.40357628081172586
+06,response time + hand,0.43164620543118337
+07,response time + hand,0.5303010697032436
+08,response time + hand,0.4081924252823361
+09,response time + hand,0.42742092742092747
+10,response time + hand,0.3153969492781307
+11,response time + hand,0.4142362384295488
+12,response time + hand,0.5237153482082487
+13,response time + hand,0.3998296882872559
+14,response time + hand,0.40122462133419273
+15,response time + hand,0.42185091446902473
+16,response time + hand,0.43863680623174295

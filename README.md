@@ -149,15 +149,16 @@ Both jobs skip finished outputs, so resubmitting resumes. Extraction takes ~20 m
   primary family (main window and layer, fixed in advance) and within each exploratory family.
   RSA against decoding across layers: within-subject Spearman correlations tested over subjects.
   Tables in `results/summary/` (`stats_primary.csv`, `stats_exploratory.csv`, `summary_*.csv`),
-  subject-level tables (`subject_*.csv`) and figures in `results/figures_final/`: five main figures
+  subject-level tables (`subject_*.csv`) and figures in `results/figures_final/`: six main figures
   (within-modality decoding and pooling, cross-modality transfer, temporal controls,
-  representational geometry, RSA components) and two supplementary (PDF, SVG, 600-dpi PNG; style
+  representational geometry, RSA components, RSA and CKA side by side) and two supplementary (PDF, SVG, 600-dpi PNG; style
   in `src/ubm_cross_modal/figures.mplstyle`), plus two compact extended-abstract figures in
   `results/figures_report/` (functional generalization, representational alignment). The
   figures are drawn from the saved tables alone:
   `uv run python -m ubm_cross_modal.figures` redraws them in seconds. PNG and PDF copies are
-  committed in `figures/final/` and `figures/report/`. `results/figures/archive/` keeps the
-  earlier per-experiment figures for reference.
+  committed in `figures/final/` and `figures/report/`, and the summary tables (without the CKA
+  tables) in `results_summary/`. `results/figures/archive/` keeps the earlier per-experiment
+  figures for reference.
 
 **Pretraining overlap:** `Ds000117` is in UBM's MEG pretraining corpus (`configs/meg.yaml` of
 `universal-brain`, extended set, not held out), and the released checkpoints were trained on

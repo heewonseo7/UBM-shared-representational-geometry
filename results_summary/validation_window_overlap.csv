@@ -1,0 +1,6 @@
+duration,share_of_window_in_training_windows,test_windows_overlapping_training
+0.5,0.0,0.0
+1.0,0.0,0.0
+2.0,0.0,0.0
+4.0,0.2325115552415806,0.8399289309425654
+8.0,0.9838435446598476,0.9760587947171732
