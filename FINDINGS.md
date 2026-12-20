@@ -3,8 +3,8 @@
 Status, 2026-12-18. The seven experiments and all validation controls (shuffled labels,
 next-stimulus leakage, behaviour baseline, run-held-out decoding, time-shifted RSA) have run on
 all 16 subjects (96 recordings), and so has a channel-kept read-out that a 3-subject pooling
-pilot motivated (10.6). Every number below is a full-dataset result, except the pilot table in
-10.6. Unless stated otherwise, values are subject means with t-based 95% CIs, n = 16, and
+pilot motivated (11.6). Every number below is a full-dataset result, except the pilot table in
+11.6. Unless stated otherwise, values are subject means with t-based 95% CIs, n = 16, and
 p-values are Holm-corrected within their family.
 
 ## 1. Question
@@ -157,8 +157,8 @@ has = partner >= 0; has[has] = stimulus[partner[has]] != stimulus[has]
 - Measure: debiased linear CKA (unbiased HSIC estimator) between the EEG and MEG representations of the same items, for every EEG × MEG layer pair; about 0 for unrelated representations, so tests are against 0.
 - Inputs: the 1-s representations of the RSA (2.4): every UBM layer, and the conventional features. Random UBM: mean over the three seeds.
 - Controls: same trial; other presentation (EEG of one presentation of each image against MEG of the other, both directions averaged); within category (other presentation within famous, unfamiliar and scrambled images separately, averaged); and the time-shifted pairing of the RSA (2.4), with CKA in place of ρ.
-- Read-outs: the main read-out (averaged over channels and time patches) and the channel-kept read-out at layers 0, 6 and 12 (10.6); CKA needs no common coordinates, so EEG and MEG are compared directly, without the PCA.
-Statistics: as in 2.6. The relation to decoding repeats section 11 with CKA in place of RSA.
+- Read-outs: the main read-out (averaged over channels and time patches) and the channel-kept read-out at layers 0, 6 and 12 (11.6); CKA needs no common coordinates, so EEG and MEG are compared directly, without the PCA.
+- Statistics: as in 2.6. The relation to decoding repeats section 12 with CKA in place of RSA.
 
 ## 3. Experiment 1: within-modality decoding
 
@@ -267,7 +267,7 @@ Values are balanced accuracy at 1 s, last layer.
   subject. The press is a symmetry judgement, not a category report.
 - **Behaviour alone:** response time alone gives 0.348 [0.331, 0.364] (p = 1). Response time
   plus hand gives 0.423 [0.396, 0.450] (15/16, p = .001), because hand choice is weakly linked to
-  category (10.3). This is the reference a neural decoder must beat.
+  category (11.3). This is the reference a neural decoder must beat.
 - **Before any response** (0.5-s window, ending ≥ 0.1 s before the press), all features decode
   above chance (p < .001):
 
@@ -284,7 +284,7 @@ Values are balanced accuracy at 1 s, last layer.
   what behaviour predicts. Pretrained EEG does not beat the behaviour baseline in this subset;
   whatever it decodes there, the data cannot separate it from response-related information.
   Including the press does not raise any score, so motor activity does not drive the main
-  results. Filter leakage (10.1) is not excluded by this design.
+  results. Filter leakage (11.1) is not excluded by this design.
 
 ## 9. Experiment 7: RSA
 
@@ -371,7 +371,7 @@ Conventional	0.002	+0.0056 [0.0031, 0.0081], 16/16, p < .001	+0.156 [0.123, 0.19
   below this test's sensitivity (about ±0.01) is not excluded.
 - **Motor responses:** with the leak being an offset, a pre-response window can carry a trace of
   the press. The motor control (section 8) bounds what it adds: including the press itself adds
-  nothing. A definitive test would re-extract the representations with a causal filter (10.6).
+  nothing. A definitive test would re-extract the representations with a causal filter (11.6).
 
 ### 11.2 Train/test leakage
 - No image is split across folds, and EEG and MEG of a trial share a fold.
@@ -513,7 +513,7 @@ Within each subject we correlated, across the 13 layers, the EEG–MEG RSA with 
 - Neither overlapping windows, run structure, neighbouring stimuli (at ≤ 2 s) nor the button
   press explain the within-modality results.
 
-**Channel-kept read-out (full dataset, exploratory, 10.6):**
+**Channel-kept read-out (full dataset, exploratory, 11.6):**
 - Averaging over channels discards information: keeping channels adds 0.06–0.16 for every model.
 - With channels kept, pretraining still helps EEG clearly (+0.065 at layer 12) but MEG only a
   little (+0.012 at layer 12, not significant; +0.027 at layer 0). So the pretraining advantage
@@ -537,10 +537,10 @@ above about 0.03 balanced accuracy under these read-outs (mean pooling, linear d
 standardization). This does not show shared neural computation or functional equivalence.
 
 ## 14. Limitations
-- **Pretraining overlap** for the MEG is unresolved (10.5).
-- **Filter leakage:** the native ±16-s low-frequency spread is bounded but not removed (10.1).
+- **Pretraining overlap** for the MEG is unresolved (11.5).
+- **Filter leakage:** the native ±16-s low-frequency spread is bounded but not removed (11.1).
 - **Read-out:** linear decoders throughout. Experiments 1–7 use averaged tokens; the
-  channel-kept read-out (10.6) decodes 0.06–0.16 better and shrinks the MEG pretraining
+  channel-kept read-out (11.6) decodes 0.06–0.16 better and shrinks the MEG pretraining
   advantage, so experiments 1, 3 and 4 describe the averaged read-out. It covers layers 0, 6
   and 12 only, and it cannot be used across modalities, where the time and register read-outs
   also stay at chance (pilot).
@@ -562,7 +562,7 @@ standardization). This does not show shared neural computation or functional equ
 | Representations | `$UBM_STORAGE/data/representations/` |
 | Per-subject outputs | `$UBM_STORAGE/results/experiments/sub-XX/*.parquet` |
 | Tables and tests | `$UBM_STORAGE/results/summary/` (also through the `results` link in the repo): `stats_primary.csv`, `stats_exploratory.csv`, `stats_rsa_decoding.csv`, `summary_*.csv`, `validation_*.csv` |
-| Figures | `$UBM_STORAGE/results/figures_final/` (PDF, SVG, 600-dpi PNG): `fig1_within_modality` (Exp 1, 3, 4; pooling, 10.6), `fig2_cross_modality` (Exp 2, 3), `fig3_temporal_controls` (Exp 5, 6), `fig4_representational_geometry` (Exp 7), `fig5_rsa_components` (RSA components, section 11), `figS1_additional_decoding` (macro F1, random seeds, paired differences, transfer per subject), `figS2_validation_controls` (run-held-out, behaviour, leakage); `results/figures_manuscript/` holds two compact extended-abstract figures (`fig1_functional_generalization`, `fig2_representational_alignment`; layer 12, 1-s window; cross-modality decoding in 2c is the label-free aligned variant); `uv run python -m ubm_cross_modal.figures` redraws all of them from the saved tables; the earlier per-experiment figures stay in `results/figures/` |
+| Figures | `$UBM_STORAGE/results/figures_final/` (PDF, SVG, 600-dpi PNG): `fig1_within_modality` (Exp 1, 3, 4; pooling, 11.6), `fig2_cross_modality` (Exp 2, 3), `fig3_temporal_controls` (Exp 5, 6), `fig4_representational_geometry` (Exp 7), `fig5_rsa_components` (RSA components, section 12), `figS1_additional_decoding` (macro F1, random seeds, paired differences, transfer per subject), `figS2_validation_controls` (run-held-out, behaviour, leakage); `results/figures_manuscript/` holds two compact extended-abstract figures (`fig1_functional_generalization`, `fig2_representational_alignment`; layer 12, 1-s window; cross-modality decoding in 2c is the label-free aligned variant); `uv run python -m ubm_cross_modal.figures` redraws all of them from the saved tables; the earlier per-experiment figures stay in `results/figures/` |
 | Notebooks | `03_ubm_validation.ipynb`, `04_results.ipynb` (statistics and figures, including the channel-kept read-out), `05_validation.ipynb`, `06_pooling_pilot.ipynb` (`results/summary/pooling_pilot.csv`) |
 | Channel-kept read-out | `scripts/channels.py` (`--stage extract` on GPU, `--stage decode` on CPU); features in `$UBM_STORAGE/data/representations/ubm-base/channels/`, predictions in `results/experiments/sub-XX/channels.parquet` |
 | Configuration | `configs/experiments.yaml` |
