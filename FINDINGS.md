@@ -153,6 +153,13 @@ has = partner >= 0; has[has] = stimulus[partner[has]] != stimulus[has]
 - **Fixed in advance:** the 1-s window and layer 12 were chosen before seeing any results. All
   other windows and layers are reported too.
 
+### 2.8 CKA (src/ubm_cross_modal/cka.py)
+- Measure: debiased linear CKA (unbiased HSIC estimator) between the EEG and MEG representations of the same items, for every EEG × MEG layer pair; about 0 for unrelated representations, so tests are against 0.
+- Inputs: the 1-s representations of the RSA (2.4): every UBM layer, and the conventional features. Random UBM: mean over the three seeds.
+- Controls: same trial; other presentation (EEG of one presentation of each image against MEG of the other, both directions averaged); within category (other presentation within famous, unfamiliar and scrambled images separately, averaged); and the time-shifted pairing of the RSA (2.4), with CKA in place of ρ.
+- Read-outs: the main read-out (averaged over channels and time patches) and the channel-kept read-out at layers 0, 6 and 12 (10.6); CKA needs no common coordinates, so EEG and MEG are compared directly, without the PCA.
+Statistics: as in 2.6. The relation to decoding repeats section 11 with CKA in place of RSA.
+
 ## 3. Experiment 1: within-modality decoding
 
 Values are means with 95% CIs, n = 16.
@@ -318,9 +325,38 @@ Values are balanced accuracy at 1 s, last layer.
   increases it, but there is little evidence of a shared stimulus-specific geometry beyond what
   a random-weight network or the raw sensors provide.
 
-## 10. Validation
+## 10. Experiment 8: CKA
 
-### 10.1 Leakage from outside the window (native filter)
+**| CKA, layer 12 | Same trial | Other presentation |**
+|---|---|---|
+
+| Pretrained UBM | 0.067 [0.042, 0.091] | 0.025 [0.017, 0.033] |
+| Random UBM | 0.007 [0.004, 0.009]| 0.006 [0.003, 0.009] |
+| Conventional | 0.165 [0.131, 0.199] | 0.007 [0.005, 0.010]|
+
+- **Primary tests**: pretrained is above random in both conditions (same trial +0.060 [0.036, 0.084], 16/16; other presentation +0.019 [0.011, 0.027], 15/16; p < .001). Against conventional features it is below on the same trial (−0.098 [−0.138, −0.058], 1/16, p < .001) and above on other presentation (+0.018 [0.009, 0.026], 14/16, p = .001).
+- **Across layers**: pretrained same-trial CKA dips at layers 2–3 (0.027) and peaks at layer 10 (0.078). Across EEG × MEG layer pairs it is highest for deep layers in both modalities; for other presentation, deep EEG layers against MEG layers 0–1. Random UBM is flat across layers.
+- **Within category**: 0.026 [0.016, 0.037] for pretrained UBM, as for other presentation.
+
+The time-shifted control separates drift from stimulus-specific similarity, as for the RSA (2.4):
+
+CKA, layer 12	Drift (shifted)	Stimulus-specific	Trial-level
+Pretrained UBM	0.024	+0.0017 [−0.0000, 0.0034], 11/16, p = .09	+0.041 [0.020, 0.061], 16/16, p < .001
+Random UBM	0.005	+0.0011 [−0.0005, 0.0027], 10/16, p = .22	+0.0001 [−0.0016, 0.0019], 9/16, p = .78
+Conventional	0.002	+0.0056 [0.0031, 0.0081], 16/16, p < .001	+0.156 [0.123, 0.190], 16/16, p < .001
+
+- **Reading:**
+  - About 93% of the pretrained other-presentation CKA (0.024 of 0.025) is shared slow drift, not stimulus geometry.
+  - The stimulus-specific part is tiny for pretrained UBM (0.002), not different from random (+0.0006 [−0.0012, 0.0024], p = .78), and below conventional features (−0.0039 [−0.0067, −0.0012], p = .046). Per layer it does not reach corrected significance (p ≥ .32).
+  - The same-trial alignment is specific to pretraining (random UBM +0.0001) and mostly trial-level. Conventional features carry about four times as much (0.156).
+  - Keeping channels (11.6) raises pretrained other-presentation CKA from 0.025 to 0.212 at layer 12 (+0.187, 16/16, p = .001; +0.067 at layer 0, +0.127 at layer 6); random UBM rises by +0.003.
+  - Across layers, CKA does not track cross-modality decoding (pretrained, within-subject Spearman r = 0.03–0.08, p = 1), which stays near chance (section 4); same-trial CKA tracks within-modality decoding (r = 0.55 [0.31, 0.72], 13/16, p = .009).
+
+**Answer:** CKA agrees with the RSA (section 9): EEG and MEG UBM representations share geometry on the same trial, and pretraining increases it, but there is little evidence of a shared stimulus-specific geometry beyond what a random-weight network or the raw sensors provide.
+
+## 11. Validation
+
+### 11.1 Leakage from outside the window (native filter)
 - **The filter:** the UBM band-pass is a zero-phase FIR applied to the whole recording. Its 75-Hz
   edge spreads samples by only 88 ms, but its 0.1-Hz edge needs a 33-s filter, which spreads
   low-frequency signal by about ±16 s. The README and config had used the 88-ms figure; both
@@ -337,7 +373,7 @@ Values are balanced accuracy at 1 s, last layer.
   the press. The motor control (section 8) bounds what it adds: including the press itself adds
   nothing. A definitive test would re-extract the representations with a causal filter (10.6).
 
-### 10.2 Train/test leakage
+### 11.2 Train/test leakage
 - No image is split across folds, and EEG and MEG of a trial share a fold.
 - Windows up to 2 s share no samples across folds; 4-s and 8-s windows do (section 7).
 - **Run-held-out decoding** (train on 5 runs, test on the sixth, all 16 subjects) agrees with the
@@ -345,12 +381,12 @@ Values are balanced accuracy at 1 s, last layer.
   EEG 0.449 vs 0.441, MEG 0.523 vs 0.536, conventional 0.567/0.652 vs 0.567/0.650, cross-modal at
   chance. Neither sample sharing nor within-run drift inflates the main results.
 
-### 10.3 Response hand
+### 11.3 Response hand
 - Participants judge symmetry, but the response hand is weakly linked to category (right hand:
   58% for famous faces, 54% for the other two). The behaviour baseline in section 8 therefore
   includes the hand.
 
-### 10.4 Checks that passed
+### 11.4 Checks that passed
 - **Completeness:** 16 subjects, 96 runs, 4 models (384/384 files), all 12,756 valid-pair trials,
   no non-finite values, 1,564 decoding conditions per subject, one fold assignment for all.
 - **Classes:** 31–35% per fold; every condition predicts every trial exactly once.
@@ -365,7 +401,7 @@ Values are balanced accuracy at 1 s, last layer.
   identical inputs.
 - **Dummy classifiers:** 0.333–0.335.
 
-### 10.5 Pretraining overlap
+### 11.5 Pretraining overlap
 - `Ds000117` is listed in UBM's MEG pretraining configuration (`holdout: false`) but not in the
   EEG corpus. The released v0.1 checkpoint was trained on an unlisted subset of that corpus, so
   **we cannot tell whether these MEG recordings were seen**. If they were, it was without
@@ -376,7 +412,7 @@ Values are balanced accuracy at 1 s, last layer.
   is absent anyway.
 - Resolving it needs the checkpoint's training manifest, or a checkpoint with ds000117 held out.
 
-### 10.6 Representation pooling and proposed follow-ups
+### 11.6 Representation pooling and proposed follow-ups
 - **Pilot** (`notebooks/06_pooling_pilot.ipynb`, subjects 01–03, pretrained and random seed 0,
   1-s window, layers 0, 6 and 12, same folds and decoder). Four read-outs of the same forward pass:
   - **mean:** the main analysis, averaged over channels and time patches (768 features)
@@ -404,7 +440,7 @@ Values are balanced accuracy at 1 s, last layer.
     (0.650 → 0.621). For EEG, pretrained stays ahead (+0.043).
 - **Full dataset** (all 16 subjects, all four models, settings fixed before the run;
   `summary_channels.csv`, tests in the `channels` family of `stats_exploratory.csv`,
-  figure `figS2_channels`):
+  figure 1d–e, `fig1_within_modality`):
 
 | Balanced accuracy | EEG, channels kept | EEG, averaged | MEG, channels kept | MEG, averaged |
 |---|---|---|---|---|
@@ -437,7 +473,7 @@ Values are balanced accuracy at 1 s, last layer.
   - a learned EEG→MEG mapping (e.g. ridge or Procrustes on training-fold trials), which would
     test transfer after supervised alignment rather than standardization: CPU only, about an hour
 
-## 11. Relationship between RSA and cross-modal decoding
+## 12. Relationship between RSA and cross-modal decoding
 
 Within each subject we correlated, across the 13 layers, the EEG–MEG RSA with decoding
 (Spearman, Fisher-z averaged; layers are not treated as independent):
@@ -457,7 +493,7 @@ Within each subject we correlated, across the 13 layers, the EEG–MEG RSA with 
   measure; transfer needs the decision axes to line up in the same feature coordinates. UBM
   provides the first (weakly, and mostly at the trial level) without the second.
 
-## 12. Interpretation
+## 13. Interpretation
 
 **Confirmed (full dataset, primary tests):**
 - Pretrained UBM decodes stimulus category in both EEG (0.441) and MEG (0.536), above chance in
@@ -500,7 +536,7 @@ space. Non-significant transfer is not proof that no transfer exists: our 95% CI
 above about 0.03 balanced accuracy under these read-outs (mean pooling, linear decoders,
 standardization). This does not show shared neural computation or functional equivalence.
 
-## 13. Limitations
+## 14. Limitations
 - **Pretraining overlap** for the MEG is unresolved (10.5).
 - **Filter leakage:** the native ±16-s low-frequency spread is bounded but not removed (10.1).
 - **Read-out:** linear decoders throughout. Experiments 1–7 use averaged tokens; the
@@ -519,14 +555,14 @@ standardization). This does not show shared neural computation or functional equ
 - **Numerics:** GPU recomputation differs by about 1e-4 relative; the decoder sometimes warns of
   incomplete convergence under the strongest regularization.
 
-## 14. Where things are
+## 15. Where things are
 
 | What | Where |
 |---|---|
 | Representations | `$UBM_STORAGE/data/representations/` |
 | Per-subject outputs | `$UBM_STORAGE/results/experiments/sub-XX/*.parquet` |
 | Tables and tests | `$UBM_STORAGE/results/summary/` (also through the `results` link in the repo): `stats_primary.csv`, `stats_exploratory.csv`, `stats_rsa_decoding.csv`, `summary_*.csv`, `validation_*.csv` |
-| Figures | `$UBM_STORAGE/results/figures/`: `fig1`–`fig8`, `figS1_run_heldout`, `figS2_channels` (PDF, SVG, 600-dpi PNG) |
+| Figures | `$UBM_STORAGE/results/figures_final/` (PDF, SVG, 600-dpi PNG): `fig1_within_modality` (Exp 1, 3, 4; pooling, 10.6), `fig2_cross_modality` (Exp 2, 3), `fig3_temporal_controls` (Exp 5, 6), `fig4_representational_geometry` (Exp 7), `fig5_rsa_components` (RSA components, section 11), `figS1_additional_decoding` (macro F1, random seeds, paired differences, transfer per subject), `figS2_validation_controls` (run-held-out, behaviour, leakage); `results/figures_manuscript/` holds two compact extended-abstract figures (`fig1_functional_generalization`, `fig2_representational_alignment`; layer 12, 1-s window; cross-modality decoding in 2c is the label-free aligned variant); `uv run python -m ubm_cross_modal.figures` redraws all of them from the saved tables; the earlier per-experiment figures stay in `results/figures/` |
 | Notebooks | `03_ubm_validation.ipynb`, `04_results.ipynb` (statistics and figures, including the channel-kept read-out), `05_validation.ipynb`, `06_pooling_pilot.ipynb` (`results/summary/pooling_pilot.csv`) |
 | Channel-kept read-out | `scripts/channels.py` (`--stage extract` on GPU, `--stage decode` on CPU); features in `$UBM_STORAGE/data/representations/ubm-base/channels/`, predictions in `results/experiments/sub-XX/channels.parquet` |
 | Configuration | `configs/experiments.yaml` |
