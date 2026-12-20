@@ -634,64 +634,6 @@ def report_generalization(main, channels) -> Figure:
     return fig
 
 
-def report_alignment(rsa, correlations, relation) -> Figure:
-    """Report figure 2 (layer 12; conventional features at layer 0). ``rsa``: subject, model,
-    control, rho, rho_matched, rho_shifted; ``correlations``: subject, model, pairing, r
-    (Spearman over layers); ``relation``: model, rsa, decoding, mean_r, ci_low, ci_high
-    (Fisher-z averages)."""
-    controls = [("same_trial", "Same trial"), ("cross_presentation", "Other presentation")]
-    faded = 0.4
-    with plt.style.context(STYLE):
-        fig, ax = _mosaic([["a", "b", "c"]], (7.0, 2.25), width_ratios=[6.5, 7.5, 10])
-        for i, (control, _) in enumerate(controls):
-            for j, model in enumerate(MODELS):
-                values = rsa[(rsa.control == control) & (rsa.model == model)].rho
-                _points(ax["a"], values, 4 * i + j, model, width=0.12)
-        ax["a"].axhline(0, color="black", lw=0.5)
-        ax["a"].axvline(3, color="black", lw=0.5)
-        _group_labels(ax["a"], [title for _, title in controls], [1, 5])
-        ax["a"].set(xlim=(-0.6, 6.6), ylabel="EEG–MEG RDM correlation (ρ)",
-                    title="EEG–MEG RSA")  # fmt: skip
-
-        cross = rsa[rsa.control == "cross_presentation"]
-        for j, model in enumerate(MODELS):
-            wide = cross[cross.model == model].set_index("subject")
-            xs = 3 * j + np.array([0, 1])
-            _paired(ax["b"], wide, xs, [("rho_matched", model, 1.0), ("rho_shifted", model, faded)])
-        ax["b"].axhline(0, color="black", lw=0.5)
-        _group_labels(ax["b"], [m.capitalize() for m in MODELS], [0.5, 3.5, 6.5])
-        ax["b"].set(xlim=(-0.6, 7.6), ylabel="ρ, other presentation",
-                    title="Time-shifted control")  # fmt: skip
-
-        pairings = [("rsa_same", "within_decoding", "Same trial\n× within"),
-                    ("rsa_same", "cross_decoding", "Same trial\n× across"),
-                    ("rsa_cross", "within_decoding", "Other pres.\n× within"),
-                    ("rsa_cross", "cross_decoding", "Other pres.\n× across")]  # fmt: skip
-        names = {"rsa_same": "same-trial", "rsa_cross": "other-presentation",
-                 "within_decoding": "within", "cross_decoding": "cross"}  # fmt: skip
-        for i, (x, y, _) in enumerate(pairings):
-            pairing = f"{names[x]} RSA\n× {names[y]}-modality"
-            for j, model in enumerate(UBM):
-                values = correlations[(correlations.pairing == pairing)
-                                      & (correlations.model == model)].r  # fmt: skip
-                row = relation[(relation.model == model) & (relation.rsa == x)
-                               & (relation.decoding == y)].iloc[0]  # fmt: skip
-                summary = pd.Series({"mean": row.mean_r, "ci_low": row.ci_low,
-                                     "ci_high": row.ci_high})  # fmt: skip
-                _points(ax["c"], values, i + (j - 0.5) * 0.32, model, width=0.06, summary=summary)
-        ax["c"].axhline(0, color="black", lw=0.5)
-        _group_labels(ax["c"], [label for *_, label in pairings], range(4))
-        ax["c"].set(xlim=(-0.6, 3.6), ylim=(-1.05, 1.05), ylabel="Spearman r across layers",
-                    title="RSA vs decoding across layers")  # fmt: skip
-
-        _legend(ax["b"], [
-            *[_handle(m, m.capitalize(), ls="") for m in MODELS],
-            Line2D([], [], color=DARK, marker="o", ls="", label="Matched"),
-            Line2D([], [], color=DARK, marker="o", ls="", alpha=faded, label="Time-shifted"),
-        ], "upper right")  # fmt: skip
-    return fig
-
-
 CKA_CONTROLS = [
     ("same_trial", "Same trial"),
     ("cross_presentation", "Other presentation"),
@@ -855,12 +797,9 @@ def render_all(cfg) -> dict[str, Figure]:
     channels = csv("subject_channels")
     channels = channels[channels.layer == layer].groupby(
         ["subject", "model", "readout", "train"], as_index=False).balanced_accuracy.mean()  # fmt: skip
-    main_rsa = rsa[(rsa.layer == layer) | (rsa.model == "conventional")]
     report = {
         "fig1_functional_generalization": report_generalization(main, channels),
-        "fig2_representational_alignment": report_alignment(
-            main_rsa, csv("subject_rsa_decoding_r"), csv("stats_rsa_decoding")
-        ),  # fmt: skip
+        "fig2_rsa_cka": figures["fig6_rsa_cka"],
     }
     for folder, group in ((A.figures_final, figures), (A.figures_report, report)):
         for name, fig in group.items():
