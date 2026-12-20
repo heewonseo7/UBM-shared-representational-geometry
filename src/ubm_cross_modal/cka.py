@@ -32,10 +32,11 @@ def cka(X: np.ndarray, Y: np.ndarray) -> float:
 
 def compare(eeg: np.ndarray, meg: np.ndarray, trials: pd.DataFrame) -> pd.DataFrame:
     """EEG/MEG CKA for every pair of layers (inputs: items, layers, dim) on the same trials
-    ("same_trial": simultaneous recordings, which share trial-specific noise), across
-    presentations ("cross_presentation": EEG of one presentation of each image against MEG of
-    the other, both directions averaged: stimulus-driven only), and across presentations
-    within each category ("within_category": averaged over categories: beyond category)."""
+    ("same_trial": simultaneous recordings, which share trial-specific signals besides
+    stimulus-driven ones), across presentations ("cross_presentation": EEG of one presentation
+    of each image against MEG of the other, both directions averaged; drift shared by nearby
+    trials is separated by ``time_controls``), and across presentations within each category
+    ("within_category": averaged over categories: beyond category)."""
     first, second = presentation_pairs(trials)
     category = trials.category.to_numpy()[first]
     sets = {

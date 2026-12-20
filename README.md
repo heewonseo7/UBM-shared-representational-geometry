@@ -95,9 +95,10 @@ conventional pipeline. Parameters are in `configs/experiments.yaml`.
 
 ```bash
 sbatch --array=1-16%2 scripts/extract.sbatch   # GPU: representations + conventional features
-sbatch --array=1-16 scripts/analyze.sbatch     # CPU: decoding, controls, RSA per subject
+sbatch --array=1-16 scripts/analyze.sbatch     # CPU: decoding, controls, RSA, CKA per subject
 sbatch --mem=96G -c 8 scripts/run_notebook.sbatch notebooks/05_validation.ipynb
 sbatch --mem=96G -c 8 scripts/run_notebook.sbatch notebooks/04_results.ipynb   # statistics, figures
+sbatch --mem=96G -c 8 scripts/run_notebook.sbatch notebooks/07_cka.ipynb       # CKA results
 ```
 
 Both jobs skip finished outputs, so resubmitting resumes. Extraction takes ~20 minutes per subject.
@@ -221,11 +222,13 @@ src/ubm_cross_modal/
   representations.py UBM inputs, encoders and layer-wise pooling; conventional features
   decoding.py        grouped folds, logistic regression, within/cross-modal predictions
   rsa.py             RDMs, EEG/MEG RSA, controls
+  cka.py             debiased linear CKA, EEG/MEG CKA, controls
   experiments.py     per-subject runs of the experiments, collection
   stats.py           subject-level CIs, tests, effect sizes, correlations
   figures.py         figures; figures.mplstyle holds the shared style
 scripts/             setup.sh, download.py, preprocess.py, extract.py, analyze.py, *.sbatch
-notebooks/           01_dataset, 02_preprocessing, 03_ubm_validation, 04_results, 05_validation
+notebooks/           01_dataset, 02_preprocessing, 03_ubm_validation, 04_results, 05_validation,
+                     06_pooling_pilot, 07_cka
 tests/               pytest suite
 logs/                Slurm logs (git-ignored)
 ```
@@ -237,4 +240,7 @@ exploration, conventional EEG/MEG preprocessing, UBM representation extraction, 
 experiments (decoding, baselines, window and motor controls, RSA) with leakage and drift
 controls, validation, statistics and figures.
 
-Not yet implemented: CKA.
+CKA (`cka.py`, `notebooks/07_cka.ipynb`): debiased linear CKA between EEG and MEG on the same
+controls as RSA and a within-category control, with the time-shifted control for the main
+read-out; also for the channel-kept read-out (`cka_channels`, computed by `scripts/channels.py
+--stage decode`).

@@ -1,5 +1,5 @@
-"""Channel-kept UBM read-out of one subject: extraction (GPU) or within-modality decoding (CPU).
-Finished outputs are kept, so jobs resume.
+"""Channel-kept UBM read-out of one subject: extraction (GPU) or within-modality decoding and
+EEG/MEG CKA (CPU). Finished outputs are kept, so jobs resume.
 
 Usage: uv run scripts/channels.py --subject 01 --stage extract|decode [--jobs 16] [key=value ...]
 """

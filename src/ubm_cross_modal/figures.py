@@ -1,6 +1,7 @@
-"""Figures of the seven experiments and the RSA-decoding relation, drawn from saved subject-level
-tables (one row per subject and condition) in the style of ``figures.mplstyle``: means with
-t-based 95% confidence intervals over subjects, subjects as points."""
+"""Figures of the seven experiments, the RSA-decoding relation and the CKA analysis, drawn from
+saved subject-level tables (one row per subject and condition) in the style of
+``figures.mplstyle``: means with t-based 95% confidence intervals over subjects, subjects as
+points."""
 
 from pathlib import Path
 
@@ -405,7 +406,8 @@ def rsa_decoding(
 ) -> Figure:
     """Figure 8: matching-layer EEG/MEG RSA against cross-modality decoding across layers.
     ``layers_``: subject, model, layer, rsa_same, rsa_cross, cross_decoding; ``correlations``:
-    subject, model, pairing, r (within-subject Spearman correlation over layers)."""
+    subject, model, pairing, r (within-subject Spearman correlation over layers); ``axes_``: the
+    two x columns and their labels (default: the RSA columns)."""
     axes_ = axes_ or [
         ("rsa_same", "RSA, same trial (ρ)"),
         ("rsa_cross", "RSA, other presentation (ρ)"),
@@ -484,8 +486,8 @@ def cka(diagonal: pd.DataFrame, matrices: pd.DataFrame) -> Figure:
     meg_layer, cka (mean over subjects)."""
     controls = [
         ("same_trial", "same trial"),
-        ("cross_presentation", "other presentation of the image"),
-        ("within_category", "other presentation, within category"),
+        ("cross_presentation", "other presentation"),
+        ("within_category", "within category"),
     ]
     with plt.style.context(STYLE):
         fig, axes = plt.subplots(3, 3, figsize=(7.2, 7.2), width_ratios=[1.4, 1, 1])
@@ -542,7 +544,7 @@ def cka_pooling(pooling: pd.DataFrame) -> Figure:
     controls = [
         ("same_trial", "same trial"),
         ("cross_presentation", "other presentation"),
-        ("within_category", "other presentation, within category"),
+        ("within_category", "within category"),
     ]
     with plt.style.context(STYLE):
         fig, axes = plt.subplots(1, 3, figsize=(7.2, 2.6), sharey=True)
@@ -560,4 +562,81 @@ def cka_pooling(pooling: pd.DataFrame) -> Figure:
             _panel(ax, letter)
         axes[0].set_ylabel("EEG–MEG debiased CKA")
         axes[0].legend(fontsize=5.5, loc="upper left")
+    return fig
+
+
+def _paired(ax, table, xs, width):
+    """Grey lines joining each subject's points across the columns of ``table`` (one row per
+    subject), placed with the same jitter as ``_points``."""
+    jitter = np.random.default_rng(0).uniform(-width, width, len(table))
+    for (_, row), j in zip(table.iterrows(), jitter, strict=True):
+        ax.plot(np.asarray(xs) + j, row.to_numpy(float), color=GRAY, lw=0.4, alpha=0.5, zorder=1)
+
+
+def cka_summary(
+    diagonal: pd.DataFrame, parts: pd.DataFrame, pooling: pd.DataFrame, layer: int
+) -> Figure:
+    """CKA summary figure at the main layer (conventional features: their only layer).
+    ``diagonal``: subject, model, control, layer, cka (matching layers); ``parts``: subject,
+    model, layer, drift, stimulus, trial_level (time-shifted decomposition); ``pooling``:
+    subject, model, pooling, control, layer, cka (matching layers, layers of the channel-kept
+    read-out)."""
+    models = ["pretrained", "random", "conventional"]
+    offsets = dict(zip(models, (-0.25, 0.0, 0.25), strict=True))
+    width = 0.06
+
+    def main(df):
+        return df[(df.layer == layer) | ((df.model == "conventional") & (df.layer == 0))]
+
+    with plt.style.context(STYLE):
+        fig, axes = plt.subplots(1, 3, figsize=(7.2, 2.6), width_ratios=[1, 1.4, 1],
+                                 layout="constrained")  # fmt: skip
+        ax = axes[0]
+        controls = [("same_trial", "same trial"), ("cross_presentation", "other pres.")]
+        sel = main(diagonal)
+        for i, (control, _) in enumerate(controls):
+            table = sel[sel.control == control].pivot_table(index="subject", columns="model",
+                                                            values="cka")[models]  # fmt: skip
+            _paired(ax, table, [i + offsets[m] for m in models], width)
+            for m in models:
+                _points(ax, table[m], i + offsets[m], m, width=width)
+        ax.axhline(0, color="black", lw=0.6)
+        ax.set(xticks=range(len(controls)), ylabel="EEG–MEG debiased CKA", xlim=(-0.5, 1.5))
+        ax.set_xticklabels([label for _, label in controls])
+        ax.legend(handles=_handles(models), fontsize=5.5, loc="upper right")
+        _panel(ax, "a")
+
+        ax = axes[1]
+        components = [("drift", "drift"), ("stimulus", "stimulus"), ("trial_level", "trial-level")]
+        sel = main(parts)
+        for i, (component, _) in enumerate(components):
+            table = sel.pivot_table(index="subject", columns="model", values=component)[models]
+            _paired(ax, table, [i + offsets[m] for m in models], width)
+            for m in models:
+                _points(ax, table[m], i + offsets[m], m, width=width)
+        ax.axhline(0, color="black", lw=0.6)
+        ax.set(xticks=range(len(components)), ylabel="CKA component", xlim=(-0.5, 2.5),
+               title="time-shifted split")  # fmt: skip
+        ax.set_xticklabels([label for _, label in components])
+        _panel(ax, "b")
+
+        ax = axes[2]
+        pools = ["mean", "channels"]
+        sel = pooling[(pooling.layer == layer) & (pooling.control == "cross_presentation")]
+        for i, m in enumerate(["pretrained", "random"]):
+            table = sel[sel.model == m].pivot_table(index="subject", columns="pooling",
+                                                    values="cka")[pools]  # fmt: skip
+            xs = [i - 0.17, i + 0.17]
+            _paired(ax, table, xs, width)
+            _points(ax, table["mean"], xs[0], m, width=width)
+            _points(ax, table["channels"], xs[1], m, width=width, marker="D",
+                    color=to_rgba(COLORS[m], 0.6))  # fmt: skip
+        ax.axhline(0, color="black", lw=0.6)
+        ax.set(xticks=[0, 1], xlim=(-0.5, 1.5), ylabel="EEG–MEG debiased CKA",
+               title="pooling")  # fmt: skip
+        ax.set_xticklabels(["pretrained", "random"])
+        pooled = [plt.Line2D([], [], color=GRAY, marker=k, ls="", label=v)
+                  for k, v in (("o", "average"), ("D", "channels kept"))]  # fmt: skip
+        ax.legend(handles=pooled, fontsize=5.5, loc="center right")
+        _panel(ax, "c")
     return fig
