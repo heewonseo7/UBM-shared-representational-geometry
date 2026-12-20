@@ -117,16 +117,17 @@ def _band(ax, df, x, value, key, ls=None, marker=None, color=None, **kwargs):
     return s
 
 
-def _points(ax, values, x, key=None, width=0.1, color=None, marker=None, summary=None):
+def _points(ax, values, x, key=None, width=0.1, color=None, marker=None, summary=None, ms=4.5):
     """Subjects as jittered points; mean with its 95% confidence interval (``summary``: a row with
     mean, ci_low and ci_high, if not the t-based interval over ``values``)."""
     values = np.asarray(values, dtype=float)
     color, marker = color or COLORS[key], marker or MARKERS[key]
     s = _summary(values) if summary is None else summary
     jitter = np.random.default_rng(0).uniform(-width, width, len(values))
-    ax.scatter(x + jitter, values, s=5, color=color, alpha=0.4, lw=0, marker=marker, zorder=2)
+    ax.scatter(x + jitter, values, s=5 * (ms / 4.5) ** 2, color=color, alpha=0.4, lw=0,
+               marker=marker, zorder=2)  # fmt: skip
     ax.errorbar(x, s["mean"], yerr=[[s["mean"] - s.ci_low], [s.ci_high - s["mean"]]],
-                fmt=marker, color=color, mec="black", mew=0.4, ms=4.5, lw=1, zorder=4)  # fmt: skip
+                fmt=marker, color=color, mec="black", mew=0.4, ms=ms, lw=1, zorder=4)  # fmt: skip
 
 
 def _reference(ax, values, color, ls):
@@ -430,18 +431,32 @@ def rsa_components(parts, correlations) -> Figure:
     return fig
 
 
-def rsa_cka(rsa, rsa_parts, cka_time, cka_parts) -> Figure:
+def rsa_cka(rsa, rsa_parts, cka_time, cka_parts, column=False) -> Figure:
     """Figure 6: RSA and debiased CKA side by side. Matching-layer EEG–MEG alignment on matched
     and time-shifted pairs, and its parts at layer 12 (conventional: its only layer). ``rsa``,
     ``cka_time``: subject, model, control, layer, {rho,cka}_matched, {rho,cka}_shifted;
-    ``rsa_parts``, ``cka_parts``: subject, model, layer, drift, stimulus, trial_level."""
-    controls = [("same_trial", "Same trial"), ("cross_presentation", "Other presentation")]
-    parts = [("drift", "Drift"), ("stimulus", "Stimulus-\nspecific"),
-             ("trial_level", "Trial-\nlevel")]  # fmt: skip
-    rows = [("abc", rsa, rsa_parts, "rho", "EEG–MEG RSA (ρ)"),
-            ("def", cka_time, cka_parts, "cka", "EEG–MEG debiased CKA")]  # fmt: skip
-    with plt.style.context(STYLE):
-        fig, ax = _mosaic("abc;def", (7.2, 4.8), width_ratios=[1, 1, 1.1])
+    ``rsa_parts``, ``cka_parts``: subject, model, layer, drift, stimulus, trial_level.
+    ``column``: drawn at print size for one column (3.3 in), with short labels and the legend
+    below."""
+    if column:
+        controls = [("same_trial", "Same trial"), ("cross_presentation", "Other pres.")]
+        parts = [("drift", "Drift"), ("stimulus", "Stim."), ("trial_level", "Trial")]
+        ylabels = ["RSA (ρ)", "Debiased CKA"]
+        ticks, part_title, shifted = [0, 6, 12], "Layer 12", "Time-shifted"
+        conv, xlim, title_loc, part_rotation = 17.5, (-1, 19.5), "right", 30
+        figsize, widths, ms, rc = (3.3, 2.8), [1, 1, 1], 3.5, {"lines.markersize": 2.5}
+    else:
+        controls = [("same_trial", "Same trial"), ("cross_presentation", "Other presentation")]
+        parts = [("drift", "Drift"), ("stimulus", "Stimulus-\nspecific"),
+                 ("trial_level", "Trial-\nlevel")]  # fmt: skip
+        ylabels = ["EEG–MEG RSA (ρ)", "EEG–MEG debiased CKA"]
+        ticks, part_title, shifted = LAYER_TICKS, "Parts at layer 12", "Time-shifted pairs"
+        conv, xlim, title_loc, part_rotation = 14.5, (-0.8, 15.4), "center", 0
+        figsize, widths, ms, rc = (7.2, 4.8), [1, 1, 1.1], 4.5, {}
+    rows = [("abc", rsa, rsa_parts, "rho", ylabels[0]),
+            ("def", cka_time, cka_parts, "cka", ylabels[1])]  # fmt: skip
+    with plt.style.context(STYLE), plt.rc_context(rc):
+        fig, ax = _mosaic("abc;def", figsize, width_ratios=widths)
         for names, table, split, value, ylabel in rows:
             for name, (control, title) in zip(names[:2], controls, strict=True):
                 sel = table[table.control == control]
@@ -450,31 +465,37 @@ def rsa_cka(rsa, rsa_parts, cka_time, cka_parts) -> Figure:
                     _band(ax[name], part, "layer", f"{value}_matched", model)
                     _band(ax[name], part, "layer", f"{value}_shifted", model, ls=":", marker="x",
                           color=to_rgba(COLORS[model], 0.6))  # fmt: skip
-                _points(ax[name], sel[sel.model == "conventional"][f"{value}_matched"], 14.5,
-                        "conventional", width=0.2)  # fmt: skip
+                _points(ax[name], sel[sel.model == "conventional"][f"{value}_matched"], conv,
+                        "conventional", width=0.2, ms=ms)  # fmt: skip
                 ax[name].axhline(0, color="black", lw=0.5)
-                ax[name].set_xticks(LAYER_TICKS + [14.5], [*map(str, LAYER_TICKS), "Conv."])
-                ax[name].set(xlim=(-0.8, 15.4), xlabel="Layer" if names == "def" else None)
+                ax[name].set_xticks(ticks + [conv], [*map(str, ticks), "Conv."])
+                ax[name].set(xlim=xlim, xlabel="Layer" if names == "def" else None)
                 if names == "abc":
-                    ax[name].set_title(title)
+                    ax[name].set_title(title, loc=title_loc)
             ax[names[0]].set_ylabel(ylabel)
             c = ax[names[2]]
-            for i, (column, _) in enumerate(parts):
+            for i, (column_name, _) in enumerate(parts):
                 for j, model in enumerate(MODELS):
                     layer = 0 if model == "conventional" else 12
-                    values = split[(split.model == model) & (split.layer == layer)][column]
-                    _points(c, values, i + (j - 1) * 0.25, model, width=0.05)
+                    values = split[(split.model == model) & (split.layer == layer)][column_name]
+                    _points(c, values, i + (j - 1) * 0.25, model, width=0.05, ms=ms)
             c.axhline(0, color=GRAY, lw=0.8, ls="--")
-            _categorical(c, [label for _, label in parts] if names == "def" else [""] * 3)
+            labels = [label for _, label in parts] if names == "def" else [""] * 3
+            _categorical(c, labels, rotation=part_rotation, ha="right" if part_rotation else "center",
+                         rotation_mode="anchor")  # fmt: skip
             c.tick_params(axis="x", length=0)
             if names == "abc":
-                c.set_title("Parts at layer 12")
-        _legend(ax["a"], [
+                c.set_title(part_title, loc=title_loc)
+        handles = [
             _handle("pretrained"),
             _handle("random"),
             _handle("conventional", ls=""),
-            Line2D([], [], color=GRAY, ls=":", marker="x", label="Time-shifted pairs"),
-        ], "upper left")  # fmt: skip
+            Line2D([], [], color=GRAY, ls=":", marker="x", label=shifted),
+        ]
+        if column:
+            fig.legend(handles=handles, loc="outside lower center", ncol=2, frameon=False)
+        else:
+            _legend(ax["a"], handles, "upper left")
     return fig
 
 
@@ -584,12 +605,12 @@ def _group_labels(ax, labels, positions):
     ax.grid(axis="x", visible=False)
 
 
-def report_generalization(main, channels) -> Figure:
+def report_generalization(main, channels, figsize=(7.0, 2.25)) -> Figure:
     """Report figure 1 (1-s window, layer 12). ``main``: subject, model, train, test, variant,
     balanced_accuracy; ``channels``: subject, model, readout, layer, train, balanced_accuracy."""
     faded = 0.4
     with plt.style.context(STYLE):
-        fig, ax = _mosaic([["a", "b", "c"]], (7.0, 2.25), width_ratios=[6.5, 9, 9])
+        fig, ax = _mosaic([["a", "b", "c"]], figsize, width_ratios=[6.5, 9, 9])
         ax["c"].sharey(ax["a"])
         _models(ax["a"], main[main.variant == "raw"], "balanced_accuracy",
                 [("model", m, m, 1.0) for m in MODELS])  # fmt: skip
@@ -800,6 +821,16 @@ def render_all(cfg) -> dict[str, Figure]:
     report = {
         "fig1_functional_generalization": report_generalization(main, channels),
         "fig2_rsa_cka": figures["fig6_rsa_cka"],
+        "fig1_functional_generalization_compact": report_generalization(
+            main, channels, figsize=(7.0, 1.9)
+        ),
+        "fig2_rsa_cka_column": rsa_cka(
+            rsa,
+            csv("subject_rsa_parts"),
+            csv("subject_cka_time"),
+            csv("subject_cka_parts"),
+            column=True,
+        ),  # fmt: skip
     }
     for folder, group in ((A.figures_final, figures), (A.figures_report, report)):
         for name, fig in group.items():

@@ -153,7 +153,9 @@ Both jobs skip finished outputs, so resubmitting resumes. Extraction takes ~20 m
   (within-modality decoding and pooling, cross-modality transfer, temporal controls,
   representational geometry, RSA components, RSA and CKA side by side) and two supplementary (PDF, SVG, 600-dpi PNG; style
   in `src/ubm_cross_modal/figures.mplstyle`), plus two compact extended-abstract figures in
-  `results/figures_report/` (functional generalization; RSA and CKA, the same figure as `fig6_rsa_cka`). The
+  `results/figures_report/` (functional generalization; RSA and CKA, the same figure as `fig6_rsa_cka`), plus
+  print-size versions: `fig1_functional_generalization_compact` (7.0 × 1.9 in) and
+  `fig2_rsa_cka_column` (one column, 3.3 in). The
   figures are drawn from the saved tables alone:
   `uv run python -m ubm_cross_modal.figures` redraws them in seconds. PNG and PDF copies are
   committed in `figures/final/` and `figures/report/`, and the summary tables (without the CKA
