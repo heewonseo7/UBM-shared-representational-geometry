@@ -153,9 +153,10 @@ Both jobs skip finished outputs, so resubmitting resumes. Extraction takes ~20 m
   (within-modality decoding and pooling, cross-modality transfer, temporal controls,
   representational geometry, RSA components) and two supplementary (PDF, SVG, 600-dpi PNG; style
   in `src/ubm_cross_modal/figures.mplstyle`), plus two compact extended-abstract figures in
-  `results/figures_manuscript/` (functional generalization, representational alignment). The
+  `results/figures_report/` (functional generalization, representational alignment). The
   figures are drawn from the saved tables alone:
-  `uv run python -m ubm_cross_modal.figures` redraws them in seconds. `results/figures/` keeps the
+  `uv run python -m ubm_cross_modal.figures` redraws them in seconds. PNG and PDF copies are
+  committed in `figures/final/` and `figures/report/`. `results/figures/archive/` keeps the
   earlier per-experiment figures for reference.
 
 **Pretraining overlap:** `Ds000117` is in UBM's MEG pretraining corpus (`configs/meg.yaml` of
@@ -197,7 +198,7 @@ $UBM_STORAGE/
   results/experiments/sub-XX/          per-subject predictions, RSA (parquet)
   results/summary/                     summary tables, tests, subject-level tables
   results/figures_final/               main and supplementary figures
-  results/figures_manuscript/          two extended-abstract figures
+  results/figures_report/              two extended-abstract figures
   results/runs/                        W&B runs
   cache/                               Hugging Face and uv caches
 ```
