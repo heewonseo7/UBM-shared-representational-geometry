@@ -4,7 +4,7 @@ stimulus presentations)."""
 import numpy as np
 import pandas as pd
 
-from ubm_cross_modal.rsa import presentation_pairs
+from ubm_cross_modal.rsa import presentation_pairs, shifted_partners
 
 
 def kernel(X: np.ndarray) -> tuple[np.ndarray, np.ndarray, float]:
@@ -68,3 +68,45 @@ def compare(eeg: np.ndarray, meg: np.ndarray, trials: pd.DataFrame) -> pd.DataFr
             )
         )
     return pd.concat(matrices, ignore_index=True)
+
+
+def time_controls(
+    eeg: np.ndarray,
+    meg: np.ndarray,
+    trials: pd.DataFrame,
+    shifts=(-5, -4, -3, -2, -1, 1, 2, 3, 4, 5),
+) -> pd.DataFrame:
+    """Matching-layer EEG/MEG CKA on the matched pairing and on a time-shifted one, as
+    ``rsa.time_controls``: each EEG item against the MEG item of another image k places away in
+    its run (k = +-1..5). The shifted pairing keeps temporal proximity, so slow drift shared by
+    EEG and MEG, but no stimulus identity. Both are computed on the same EEG items (those with a
+    partner), and averaged over shifts and, across presentations, over both directions."""
+    trials = trials.reset_index(drop=True)
+    first, second = presentation_pairs(trials)
+    sets = {
+        "same_trial": [(np.arange(len(eeg)), np.arange(len(meg)))],
+        "cross_presentation": [(first, second), (second, first)],
+    }
+    rows = []
+    for control, pairs in sets.items():
+        partners = [[shifted_partners(trials, e, k) for k in shifts] for e, _ in pairs]
+        for layer in range(min(eeg.shape[1], meg.shape[1])):
+            values = []
+            for (e, m), direction in zip(pairs, partners, strict=True):
+                x, y = eeg[e, layer], meg[m, layer]
+                for partner in direction:
+                    keep = np.flatnonzero(partner >= 0)
+                    matched = cka(x[keep], y[keep])
+                    shifted = cka(x[keep], y[partner[keep]])
+                    values.append([matched, shifted, len(keep)])
+            matched, shifted, n_items = np.mean(values, axis=0)
+            rows.append(
+                {
+                    "control": control,
+                    "layer": layer,
+                    "cka_matched": matched,
+                    "cka_shifted": shifted,
+                    "n_items": n_items,
+                }  # fmt: skip
+            )
+    return pd.DataFrame(rows)
