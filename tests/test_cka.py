@@ -48,3 +48,25 @@ def test_compare_controls():
     means = out.groupby("control").cka.mean()
     assert means.same_trial > means.cross_presentation > 0  # shared trial noise adds
     assert means.within_category > 0  # image-specific structure beyond category
+
+
+def test_time_controls():
+    rng = np.random.default_rng(3)
+    n_images = 120
+    stimulus = rng.permutation(np.repeat(np.arange(n_images), 2))
+    trials = pd.DataFrame(
+        {
+            "stimulus": stimulus,
+            "category": stimulus % 3,
+            "run": np.repeat([1, 2], n_images),
+            "onset": np.arange(2 * n_images, dtype=float),
+        }
+    )
+    image = rng.normal(size=(n_images, 20))[stimulus]
+    drift = np.cumsum(rng.normal(size=(2 * n_images, 20)), axis=0) / 5  # slow, shared
+    eeg = np.stack([(image + drift) @ rng.normal(size=(20, 16))], 1)
+    meg = np.stack([(image + drift) @ rng.normal(size=(20, 24))], 1)
+    out = cka.time_controls(eeg, meg, trials).set_index("control")
+    assert set(out.columns) == {"layer", "cka_matched", "cka_shifted", "n_items"}
+    for control in ("same_trial", "cross_presentation"):
+        assert out.loc[control, "cka_matched"] > out.loc[control, "cka_shifted"] > 0

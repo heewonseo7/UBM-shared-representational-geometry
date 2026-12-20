@@ -37,6 +37,7 @@ OUTPUTS = (
     "rsa_time",
     "runs",
     "cka",
+    "cka_time",
 )
 
 
@@ -258,6 +259,15 @@ def run_subject(cfg: DictConfig, subject: str, n_jobs: int = 1) -> None:
         )
         matrices = [m.assign(source=k[0]) for k, m in zip(sources, results, strict=True)]
         pd.concat(matrices, ignore_index=True).to_parquet(output_path(cfg, subject, "cka"))
+
+    if not output_path(cfg, subject, "cka_time").exists():
+        sources = [k for k in features if k[1] == cfg.analysis.main_duration]
+        results = Parallel(n_jobs=n_jobs)(
+            delayed(cka.time_controls)(features[k]["eeg"], features[k]["meg"], trials)
+            for k in sources
+        )
+        shifted = [r.assign(source=k[0]) for k, r in zip(sources, results, strict=True)]
+        pd.concat(shifted, ignore_index=True).to_parquet(output_path(cfg, subject, "cka_time"))
 
 
 def collect(cfg: DictConfig, name: str, subjects: list[str]) -> pd.DataFrame:

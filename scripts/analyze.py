@@ -1,5 +1,5 @@
-"""Decoding (experiments 1-5), motor control (6) and RSA (7) of one subject from the cached
-representations; outputs that exist are kept, so interrupted jobs resume.
+"""Decoding (experiments 1-5), motor control (6), RSA (7) and CKA of one subject from the
+cached representations; outputs that exist are kept, so interrupted jobs resume.
 
 Usage: uv run scripts/analyze.py --subject 01 [--jobs 16] [key=value ...]
 """
