@@ -404,7 +404,7 @@ Values are balanced accuracy at 1 s, last layer.
     (0.650 → 0.621). For EEG, pretrained stays ahead (+0.043).
 - **Full dataset** (all 16 subjects, all four models, settings fixed before the run;
   `summary_channels.csv`, tests in the `channels` family of `stats_exploratory.csv`,
-  figure `figS2_channels`):
+  figure 1d–e, `fig1_within_modality`):
 
 | Balanced accuracy | EEG, channels kept | EEG, averaged | MEG, channels kept | MEG, averaged |
 |---|---|---|---|---|
@@ -526,7 +526,7 @@ standardization). This does not show shared neural computation or functional equ
 | Representations | `$UBM_STORAGE/data/representations/` |
 | Per-subject outputs | `$UBM_STORAGE/results/experiments/sub-XX/*.parquet` |
 | Tables and tests | `$UBM_STORAGE/results/summary/` (also through the `results` link in the repo): `stats_primary.csv`, `stats_exploratory.csv`, `stats_rsa_decoding.csv`, `summary_*.csv`, `validation_*.csv` |
-| Figures | `$UBM_STORAGE/results/figures/`: `fig1`–`fig8`, `figS1_run_heldout`, `figS2_channels` (PDF, SVG, 600-dpi PNG) |
+| Figures | `$UBM_STORAGE/results/figures_final/` (PDF, SVG, 600-dpi PNG): `fig1_within_modality` (Exp 1, 3, 4; pooling, 10.6), `fig2_cross_modality` (Exp 2, 3), `fig3_temporal_controls` (Exp 5, 6), `fig4_representational_geometry` (Exp 7), `fig5_rsa_components` (RSA components, section 11), `figS1_additional_decoding` (macro F1, random seeds, paired differences, transfer per subject), `figS2_validation_controls` (run-held-out, behaviour, leakage); `results/figures_manuscript/` holds two compact extended-abstract figures (`fig1_functional_generalization`, `fig2_representational_alignment`; layer 12, 1-s window; cross-modality decoding in 2c is the label-free aligned variant); `uv run python -m ubm_cross_modal.figures` redraws all of them from the saved tables; the earlier per-experiment figures stay in `results/figures/` |
 | Notebooks | `03_ubm_validation.ipynb`, `04_results.ipynb` (statistics and figures, including the channel-kept read-out), `05_validation.ipynb`, `06_pooling_pilot.ipynb` (`results/summary/pooling_pilot.csv`) |
 | Channel-kept read-out | `scripts/channels.py` (`--stage extract` on GPU, `--stage decode` on CPU); features in `$UBM_STORAGE/data/representations/ubm-base/channels/`, predictions in `results/experiments/sub-XX/channels.parquet` |
 | Configuration | `configs/experiments.yaml` |

@@ -11,7 +11,9 @@ features:  # conventional baseline: conventional epochs, sensor x time bins
 
 analysis:
   output: ${paths.results}/experiments
-  figures: ${paths.figures}
+  figures: ${paths.figures}  # per-experiment figures, kept for reference
+  figures_final: ${paths.results}/figures_final  # consolidated main and supplementary figures
+  figures_manuscript: ${paths.results}/figures_manuscript  # two compact extended-abstract figures
   main_duration: 1.0  # s; shorter than the 2.96-3.39 s stimulus onset asynchrony
   main_layer: 12  # last block, fixed in advance for experiments 1, 2, 4 and 6
   n_folds: 5  # outer folds, grouped by stimulus image
