@@ -154,7 +154,8 @@ Both jobs skip finished outputs, so resubmitting resumes. Extraction takes ~20 m
   in `src/ubm_cross_modal/figures.mplstyle`), plus two compact extended-abstract figures in
   `results/figures_manuscript/` (functional generalization, representational alignment). The
   figures are drawn from the saved tables alone:
-  `uv run python -m ubm_cross_modal.figures` redraws them in seconds. `results/figures/` keeps the
+  `uv run python -m ubm_cross_modal.figures` redraws them in seconds. PNG and PDF copies are
+  committed in `figures/final/` and `figures/manuscript/`. `results/figures/archive/` keeps the
   earlier per-experiment figures for reference.
 
 **Pretraining overlap:** `Ds000117` is in UBM's MEG pretraining corpus (`configs/meg.yaml` of
