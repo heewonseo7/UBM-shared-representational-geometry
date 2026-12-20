@@ -12,7 +12,7 @@ import pandas as pd
 from joblib import Parallel, delayed
 from omegaconf import DictConfig, OmegaConf
 
-from ubm_cross_modal import rsa
+from ubm_cross_modal import cka, rsa
 from ubm_cross_modal.config import resolve_path
 from ubm_cross_modal.decoding import decode, make_folds, score
 from ubm_cross_modal.representations import (
@@ -36,6 +36,7 @@ OUTPUTS = (
     "controls",
     "rsa_time",
     "runs",
+    "cka",
 )
 
 
@@ -250,6 +251,14 @@ def run_subject(cfg: DictConfig, subject: str, n_jobs: int = 1) -> None:
         shifted = [r.assign(source=k[0]) for k, r in zip(sources, results, strict=True)]
         pd.concat(shifted, ignore_index=True).to_parquet(output_path(cfg, subject, "rsa_time"))
 
+    if not output_path(cfg, subject, "cka").exists():
+        sources = [k for k in features if k[1] == cfg.analysis.main_duration]
+        results = Parallel(n_jobs=n_jobs)(
+            delayed(cka.compare)(features[k]["eeg"], features[k]["meg"], trials) for k in sources
+        )
+        matrices = [m.assign(source=k[0]) for k, m in zip(sources, results, strict=True)]
+        pd.concat(matrices, ignore_index=True).to_parquet(output_path(cfg, subject, "cka"))
+
 
 def collect(cfg: DictConfig, name: str, subjects: list[str]) -> pd.DataFrame:
     frames = [pd.read_parquet(output_path(cfg, s, name)).assign(subject=s) for s in subjects]
@@ -303,3 +312,27 @@ def run_channels(cfg: DictConfig, subject: str, n_jobs: int = 1) -> None:
         result.insert(0, "layer", cfg.analysis.channels.layers[i])
         result.insert(0, "source", key.split("|")[0])
     pd.concat(results, ignore_index=True).to_parquet(path)
+
+
+def run_cka_channels(cfg: DictConfig, subject: str) -> None:
+    """EEG/MEG CKA of the channel-kept read-out ("channels" pooling) at the configured layers,
+    on the subject's trials; skipped if its output exists."""
+    path = output_path(cfg, subject, "cka_channels")
+    if path.exists():
+        return
+    trials = pd.read_parquet(output_path(cfg, subject, "trials"))
+    with np.load(channels_path(cfg, subject)) as arrays:
+        rows = pd.Index(arrays["trial_id"]).get_indexer(trials.trial_id)
+        assert (rows >= 0).all()
+        layers = np.asarray(cfg.analysis.channels.layers)
+        matrices = []
+        for name in model_names(cfg):
+            eeg, meg = (
+                arrays[f"{name}|{m}"][rows].reshape(len(rows), len(layers), -1).astype(np.float32)
+                for m in MODALITIES
+            )
+            matrix = cka.compare(eeg, meg, trials).assign(source=name)
+            matrix["eeg_layer"] = layers[matrix.eeg_layer]
+            matrix["meg_layer"] = layers[matrix.meg_layer]
+            matrices.append(matrix)
+    pd.concat(matrices, ignore_index=True).to_parquet(path)
