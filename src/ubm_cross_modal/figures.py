@@ -1,7 +1,7 @@
 """Main and supplementary figures, drawn from the saved subject-level tables in results/summary in
 the style of ``figures.mplstyle``: subjects as points, means with t-based 95% confidence intervals
 over subjects. ``python -m ubm_cross_modal.figures`` redraws them all into results/figures_final and
-the two compact report figures into results/figures_report."""
+the report figures into results/figures_report, from the tracked tables alone."""
 
 from pathlib import Path
 
@@ -763,11 +763,10 @@ def cka_pooling(pooling) -> Figure:
 def render_all(cfg) -> dict[str, Figure]:
     """Draw every figure from the saved summary tables and save it."""
     from ubm_cross_modal.config import resolve_path
-    from ubm_cross_modal.experiments import collect
 
     A = cfg.analysis
     layer, duration = A.main_layer, A.main_duration
-    summary = resolve_path(A.output).parent / "summary"
+    summary = resolve_path(A.summary)
 
     def csv(name):
         return pd.read_csv(summary / f"{name}.csv")
@@ -785,8 +784,7 @@ def render_all(cfg) -> dict[str, Figure]:
     sources = pd.read_parquet(summary / "decoding_scores.parquet")
     by_source = sources[(sources.duration == duration) & (sources.train == sources.test)
                         & ((sources.layer == layer) | (sources.model == "conventional"))]  # fmt: skip
-    subjects = [f"{int(s):02d}" for s in sorted(scores.subject.unique())]
-    soa = collect(cfg, "trials", subjects).next_onset.min()
+    soa = A.shortest_soa
     held = csv("subject_run_heldout")
     behaviour = csv("subject_behaviour")
     rsa = csv("subject_rsa")

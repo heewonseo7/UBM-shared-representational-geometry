@@ -12,9 +12,12 @@ features:  # conventional baseline: conventional epochs, sensor x time bins
 analysis:
   output: ${paths.results}/experiments
   figures: ${paths.figures}  # per-experiment figures, kept for reference
-  figures_final: ${paths.results}/figures_final  # consolidated main and supplementary figures
-  figures_report: ${paths.results}/figures_report  # two compact extended-abstract figures
+  # Compact tables and final figures are tracked in the repository, whatever UBM_STORAGE is.
+  summary: results/summary  # summary, statistics and subject-level tables
+  figures_final: results/figures_final  # consolidated main and supplementary figures
+  figures_report: results/figures_report  # two compact extended-abstract figures
   main_duration: 1.0  # s; shorter than the 2.96-3.39 s stimulus onset asynchrony
+  shortest_soa: 2.9563  # s; shortest onset asynchrony over all trials (figure 3)
   main_layer: 12  # last block, fixed in advance for experiments 1, 2, 4 and 6
   n_folds: 5  # outer folds, grouped by stimulus image
   inner_folds: 3  # regularization selected within the training folds

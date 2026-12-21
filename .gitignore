@@ -12,11 +12,15 @@ env/
 *.key
 .claude/settings.local.json
 
-# Storage when UBM_STORAGE is unset (data, checkpoints, results, caches)
+# Storage when UBM_STORAGE is unset (data, checkpoints, large results, caches);
+# results/summary, results/figures_* and results/README.md are tracked
 /data/
 /checkpoints/
-/results/
 /cache/
+/results/experiments/
+/results/runs/
+/results/figures/
+results/**/*.svg
 
 # Large or generated artifacts
 *.fif

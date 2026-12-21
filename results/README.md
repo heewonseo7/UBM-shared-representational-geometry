@@ -1,7 +1,7 @@
 # Findings: does the Universal Brain Model share representations across EEG and MEG?
 
-Status, 2026-12-18. The seven experiments and all validation controls (shuffled labels,
-next-stimulus leakage, behaviour baseline, run-held-out decoding, time-shifted RSA) have run on
+Status, 2026-12-20. The seven experiments and all validation controls (shuffled labels,
+next-stimulus leakage, behaviour baseline, run-held-out decoding, time-shifted RSA and CKA) have run on
 all 16 subjects (96 recordings), and so has a channel-kept read-out that a 3-subject pooling
 pilot motivated (11.6). Every number below is a full-dataset result, except the pilot table in
 11.6. Unless stated otherwise, values are subject means with t-based 95% CIs, n = 16, and
@@ -153,12 +153,12 @@ has = partner >= 0; has[has] = stimulus[partner[has]] != stimulus[has]
 - **Fixed in advance:** the 1-s window and layer 12 were chosen before seeing any results. All
   other windows and layers are reported too.
 
-### 2.8 CKA (src/ubm_cross_modal/cka.py)
-- Measure: debiased linear CKA (unbiased HSIC estimator) between the EEG and MEG representations of the same items, for every EEG × MEG layer pair; about 0 for unrelated representations, so tests are against 0.
-- Inputs: the 1-s representations of the RSA (2.4): every UBM layer, and the conventional features. Random UBM: mean over the three seeds.
-- Controls: same trial; other presentation (EEG of one presentation of each image against MEG of the other, both directions averaged); within category (other presentation within famous, unfamiliar and scrambled images separately, averaged); and the time-shifted pairing of the RSA (2.4), with CKA in place of ρ.
-- Read-outs: the main read-out (averaged over channels and time patches) and the channel-kept read-out at layers 0, 6 and 12 (11.6); CKA needs no common coordinates, so EEG and MEG are compared directly, without the PCA.
-- Statistics: as in 2.6. The relation to decoding repeats section 12 with CKA in place of RSA.
+### 2.8 CKA (`src/ubm_cross_modal/cka.py`)
+- **Measure:** debiased linear CKA (unbiased HSIC estimator) between the EEG and MEG representations of the same items, for every EEG × MEG layer pair; about 0 for unrelated representations, so tests are against 0.
+- **Inputs:** the 1-s representations of the RSA (2.4): every UBM layer, and the conventional features. Random UBM: mean over the three seeds.
+- **Controls:** same trial; other presentation (EEG of one presentation of each image against MEG of the other, both directions averaged); within category (other presentation within famous, unfamiliar and scrambled images separately, averaged); and the time-shifted pairing of the RSA (2.4), with CKA in place of ρ.
+- **Read-outs:** the main read-out (averaged over channels and time patches) and the channel-kept read-out at layers 0, 6 and 12 (11.6); CKA needs no common coordinates, so EEG and MEG are compared directly, without the PCA.
+- **Statistics:** as in 2.6. The relation to decoding repeats section 12 with CKA in place of RSA.
 
 ## 3. Experiment 1: within-modality decoding
 
@@ -327,23 +327,23 @@ Values are balanced accuracy at 1 s, last layer.
 
 ## 10. Experiment 8: CKA
 
-**| CKA, layer 12 | Same trial | Other presentation |**
+| CKA, layer 12 | Same trial | Other presentation |
 |---|---|---|
-
 | Pretrained UBM | 0.067 [0.042, 0.091] | 0.025 [0.017, 0.033] |
-| Random UBM | 0.007 [0.004, 0.009]| 0.006 [0.003, 0.009] |
-| Conventional | 0.165 [0.131, 0.199] | 0.007 [0.005, 0.010]|
+| Random UBM | 0.007 [0.004, 0.009] | 0.006 [0.003, 0.009] |
+| Conventional | 0.165 [0.131, 0.199] | 0.007 [0.005, 0.010] |
 
-- **Primary tests**: pretrained is above random in both conditions (same trial +0.060 [0.036, 0.084], 16/16; other presentation +0.019 [0.011, 0.027], 15/16; p < .001). Against conventional features it is below on the same trial (−0.098 [−0.138, −0.058], 1/16, p < .001) and above on other presentation (+0.018 [0.009, 0.026], 14/16, p = .001).
-- **Across layers**: pretrained same-trial CKA dips at layers 2–3 (0.027) and peaks at layer 10 (0.078). Across EEG × MEG layer pairs it is highest for deep layers in both modalities; for other presentation, deep EEG layers against MEG layers 0–1. Random UBM is flat across layers.
-- **Within category**: 0.026 [0.016, 0.037] for pretrained UBM, as for other presentation.
+- **Primary tests:** pretrained is above random in both conditions (same trial +0.060 [0.036, 0.084], 16/16; other presentation +0.019 [0.011, 0.027], 15/16; p < .001). Against conventional features it is below on the same trial (−0.098 [−0.138, −0.058], 1/16, p < .001) and above on other presentation (+0.018 [0.009, 0.026], 14/16, p = .001).
+- **Across layers:** pretrained same-trial CKA dips at layers 2–3 (0.027) and peaks at layer 10 (0.078). Across EEG × MEG layer pairs it is highest for deep layers in both modalities; for other presentation, deep EEG layers against MEG layers 0–1. Random UBM is flat across layers.
+- **Within category:** 0.026 [0.016, 0.037] for pretrained UBM, as for other presentation.
 
 The time-shifted control separates drift from stimulus-specific similarity, as for the RSA (2.4):
 
-CKA, layer 12	Drift (shifted)	Stimulus-specific	Trial-level
-Pretrained UBM	0.024	+0.0017 [−0.0000, 0.0034], 11/16, p = .09	+0.041 [0.020, 0.061], 16/16, p < .001
-Random UBM	0.005	+0.0011 [−0.0005, 0.0027], 10/16, p = .22	+0.0001 [−0.0016, 0.0019], 9/16, p = .78
-Conventional	0.002	+0.0056 [0.0031, 0.0081], 16/16, p < .001	+0.156 [0.123, 0.190], 16/16, p < .001
+| CKA, layer 12 | Drift (shifted) | Stimulus-specific | Trial-level |
+|---|---|---|---|
+| Pretrained UBM | 0.024 | +0.0017 [−0.0000, 0.0034], 11/16, p = .09 | +0.041 [0.020, 0.061], 16/16, p < .001 |
+| Random UBM | 0.005 | +0.0011 [−0.0005, 0.0027], 10/16, p = .22 | +0.0001 [−0.0016, 0.0019], 9/16, p = .78 |
+| Conventional | 0.002 | +0.0056 [0.0031, 0.0081], 16/16, p < .001 | +0.156 [0.123, 0.190], 16/16, p < .001 |
 
 - **Reading:**
   - About 93% of the pretrained other-presentation CKA (0.024 of 0.025) is shared slow drift, not stimulus geometry.
@@ -557,15 +557,30 @@ standardization). This does not show shared neural computation or functional equ
 
 ## 15. Where things are
 
+Tracked in this folder:
+
 | What | Where |
 |---|---|
-| Representations | `$UBM_STORAGE/data/representations/` |
-| Per-subject outputs | `$UBM_STORAGE/results/experiments/sub-XX/*.parquet` |
-| Tables and tests | `$UBM_STORAGE/results/summary/` (also through the `results` link in the repo): `stats_primary.csv`, `stats_exploratory.csv`, `stats_rsa_decoding.csv`, `summary_*.csv`, `validation_*.csv` |
-| Figures | `$UBM_STORAGE/results/figures_final/` (PDF, SVG, 600-dpi PNG): `fig1_within_modality` (Exp 1, 3, 4; pooling, 11.6), `fig2_cross_modality` (Exp 2, 3), `fig3_temporal_controls` (Exp 5, 6), `fig4_representational_geometry` (Exp 7), `fig5_rsa_components` (RSA components, section 12), `fig6_rsa_cka` (RSA and CKA with the time-shifted control, sections 9–10), `figS1_additional_decoding` (macro F1, random seeds, paired differences, transfer per subject), `figS2_validation_controls` (run-held-out, behaviour, leakage); `results/figures_report/` holds two compact extended-abstract figures (`fig1_functional_generalization`, layer 12, 1-s window; `fig2_rsa_cka`, the same figure as `fig6_rsa_cka`; print-size versions `fig1_functional_generalization_compact`, 7.0 × 1.9 in, and `fig2_rsa_cka_column`, one column, 3.3 in); `uv run python -m ubm_cross_modal.figures` redraws all of them from the saved tables; PNG and PDF copies are committed in `figures/final/` and `figures/report/`; the earlier per-experiment figures are in `results/figures/archive/` |
-| Notebooks | `03_ubm_validation.ipynb`, `04_results.ipynb` (statistics and figures, including the channel-kept read-out), `05_validation.ipynb`, `06_pooling_pilot.ipynb` (`results/summary/pooling_pilot.csv`) |
-| Channel-kept read-out | `scripts/channels.py` (`--stage extract` on GPU, `--stage decode` on CPU); features in `$UBM_STORAGE/data/representations/ubm-base/channels/`, predictions in `results/experiments/sub-XX/channels.parquet` |
-| Configuration | `configs/experiments.yaml` |
+| Tables and tests | [`summary/`](summary/): `stats_primary.csv`, `stats_exploratory.csv`, `stats_rsa_decoding.csv`, `stats_cka_*.csv`, `summary_*.csv`, `validation_*.csv`, subject-level `subject_*.csv`, and `decoding_scores.parquet` (every subject and condition) |
+| Main and supplementary figures | [`figures_final/`](figures_final/) (PDF, 600-dpi PNG): `fig1_within_modality` (Exp 1, 3, 4; pooling, 11.6), `fig2_cross_modality` (Exp 2, 3), `fig3_temporal_controls` (Exp 5, 6), `fig4_representational_geometry` (Exp 7), `fig5_rsa_components` (section 12), `fig6_rsa_cka` (sections 9–10), `figS1_additional_decoding` (macro F1, random seeds, paired differences, transfer per subject), `figS2_validation_controls` (run-held-out, behaviour, leakage) |
+| Report figures | [`figures_report/`](figures_report/): `fig1_functional_generalization` (layer 12, 1-s window; print size `_compact`, 7.0 × 1.9 in) and `fig2_rsa_cka` (same as `fig6_rsa_cka`; one-column `_column`, 3.3 in) |
+| CKA figures | [`figures_cka/`](figures_cka/): `fig_cka`, `fig_cka_pooling`, `fig_cka_vs_decoding` (from `notebooks/07_cka.ipynb`) |
 
-The `exp*_summary.csv` and `exp*_tests.csv` tables from 17:56 are from the earlier version of the
-results notebook and are kept unchanged; the `summary_*` and `stats_*` tables supersede them.
+`uv run python -m ubm_cross_modal.figures` redraws the main and report figures from `summary/` alone.
+
+Outside Git, under `$UBM_STORAGE`:
+
+| What | Where |
+|---|---|
+| Representations | `data/representations/` (channel-kept features in `ubm-base/channels/`) |
+| Per-subject outputs | `results/experiments/sub-XX/*.parquet` |
+| Earlier per-experiment figures | `results/figures/archive/` |
+| W&B offline runs | `results/runs/` |
+
+Code: notebooks `03_ubm_validation`, `04_results` (statistics and figures), `05_validation`,
+`06_pooling_pilot` (`summary/pooling_pilot.csv`), `07_cka`; the channel-kept read-out is
+`scripts/channels.py` (`--stage extract` on GPU, `--stage decode` on CPU); configuration in
+`configs/experiments.yaml`.
+
+The `exp*_summary.csv` and `exp*_tests.csv` tables are from an earlier version of the results
+notebook and are kept unchanged; the `summary_*` and `stats_*` tables supersede them.

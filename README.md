@@ -1,258 +1,199 @@
-# ubm-cross-modal
+# Investigating Shared Representational Geometry in a Universal Brain Foundation Model
 
-Shared representational geometry across EEG and MEG using Meta's
-[Universal Brain Model](https://github.com/facebookresearch/universal-brain) (UBM), on the
-simultaneous EEG/MEG recordings of [Wakeman & Henson (2015)](https://www.nature.com/articles/sdata20151)
-([OpenNeuro ds000117](https://openneuro.org/datasets/ds000117)).
+Aditi Borra & Heewon Seo
+Brown University | CPSY 1291
 
-The project investigates:
+![Python](https://img.shields.io/badge/python-3.12-3776AB?style=flat&logo=python&logoColor=white)
+![uv](https://img.shields.io/badge/uv-0.10-DE5FE9?style=flat&logo=uv&logoColor=white)
+![PyTorch](https://img.shields.io/badge/PyTorch-2.16-EE4C2C?style=flat&logo=pytorch&logoColor=white)
+[![OpenNeuro](https://img.shields.io/badge/OpenNeuro-ds000117-1F6FEB?style=flat)](https://openneuro.org/datasets/ds000117)
 
-- Layer-wise representational similarity (RSA, CKA) between EEG and MEG embeddings.
-- Pretrained versus randomly initialized UBM representations.
-- Conventional neural feature baselines.
-- Within- and cross-modality decoding.
-- Stimulus-driven representational alignment.
+## Overview
 
-Development happens on Brown's OSCAR cluster. Reusable code lives in `src/ubm_cross_modal/`,
-notebooks are for exploration and visualization, and heavy computation runs as Slurm jobs
-through thin scripts in `scripts/`. Data and outputs live under `$UBM_STORAGE` on scratch.
+Brain foundation models are trained on many recording modalities at once. That raises a question:
+do they map different modalities into a shared representation? We test this with Meta's Universal
+Brain Model (UBM) on the simultaneous EEG and MEG recordings of Wakeman and Henson (2015). Each
+recording is encoded with frozen pretrained UBM, with randomly initialized UBM and with conventional
+sensor features. We then ask whether a category decoder trained on one modality transfers to the
+other, and whether EEG and MEG share representational geometry (RSA, CKA). Temporal and drift
+controls separate stimulus-specific similarity from slow shared signals.
 
-## Setup
+## Results
 
-Requires [uv](https://docs.astral.sh/uv/) and Python ≥ 3.12 (pinned in `.python-version`).
+All values are subject means (n = 16) with t-based 95% CIs, from the 1-s window and layer 12. Both
+were fixed in advance. Chance balanced accuracy is 1/3.
+
+- **Within-modality decoding.** Pretrained UBM decodes face category above chance in every subject:
+  EEG 0.441 [0.424, 0.459], MEG 0.536 [0.527, 0.545].
+- **Baselines.** Pretrained beats random-weight UBM by about 0.07 in both modalities (all subjects,
+  p < .001). Time-binned sensor features do better still: EEG 0.567, MEG 0.650.
+- **Cross-modality decoding.** Decoders do not transfer in either direction, at any layer, with or
+  without label-free alignment. The best condition reaches 0.345 (EEG → MEG aligned, Holm p = .21).
+- **RSA and CKA.** EEG and MEG representations of the same trial are weakly aligned: RSA ρ = 0.078,
+  debiased CKA 0.067. Pretraining strengthens this alignment, but most of it is trial-level shared
+  activity. A time-shifted control shows that about 92% of the across-presentation similarity is
+  slow drift. The stimulus-specific part (≈ 0.002) is no larger than for random weights.
+- **Channel-preserving read-out.** Keeping channels instead of mean-pooling raises accuracy for
+  every model: pretrained EEG reaches 0.505 and MEG 0.628. With channels kept, the pretraining
+  advantage for MEG mostly disappears (+0.012, n.s.).
+
+![Functional generalization](results/figures_report/fig1_functional_generalization_compact.png)
+
+**Figure 1.** Balanced accuracy per subject (small points) with means and 95% CIs. (a) Within
+modality. (b) Across modalities, with the decoder applied unchanged or after label-free alignment.
+(c) Mean-pooled versus channel-kept read-out.
+
+![RSA and CKA](results/figures_report/fig2_rsa_cka.png)
+
+**Figure 2.** EEG–MEG RSA (top) and debiased CKA (bottom) across layers, for the same trial and
+across the two presentations of each image. Time-shifted pairs keep slow drift but no stimulus
+information. Right: drift, stimulus-specific and trial-level parts at layer 12.
+
+Detailed findings, statistics, validation controls and limitations are in
+[results/README.md](results/README.md).
+
+## Methodology
+
+- **Dataset.** Wakeman and Henson (2015), OpenNeuro ds000117 v2.0.0: 16 participants, 6 runs each,
+  simultaneous 70-channel EEG and 306-channel MEG. The stimuli are famous, unfamiliar or scrambled
+  faces. Of 14,157 trials, 12,756 are valid in both modalities (paired trials).
+- **Preprocessing.** The conventional pipeline (MNE) applies Maxwell filtering to the MEG,
+  re-references the EEG to the average, band-passes 0.1–40 Hz and cuts 0–1 s epochs. UBM inputs come
+  from the raw recordings through the model's own processor: 200 Hz, 0.1–75 Hz, robust scaling.
+- **Models.** UBM Base, frozen: one pretrained model and three randomly initialized ones (seeds 0–2).
+- **Representations.** Windows of 0.5–8 s from stimulus onset. Tokens are mean-pooled over channels
+  and time patches at the input embedding and at each of the 12 blocks. A channel-kept read-out
+  uses layers 0, 6 and 12.
+- **Decoding.** L2 logistic regression with five outer folds grouped by stimulus image, so both
+  presentations of an image stay in the same fold. Cross-modal decoders are applied unchanged or
+  after label-free standardization.
+- **Geometry and controls.** RSA and debiased linear CKA between EEG and MEG are computed for the
+  same trial and across presentations. Controls are shuffled items, time-shifted pairs,
+  shuffled labels, next-stimulus leakage, a behaviour-only decoder, run-held-out decoding and motor
+  timing.
+- **Statistics.** The participant is the unit of analysis. Wilcoxon signed-rank tests are reported
+  with effect sizes and t-based CIs. Holm correction runs within a primary family fixed in advance
+  and within each exploratory family.
+
+## Getting Started
+
+Requirements: Linux or macOS, Python 3.12 (pinned in `.python-version`), and
+[uv](https://docs.astral.sh/uv/). The full pipeline needs about 230 GB of disk:
+
+| Data | Size |
+|---|---|
+| Raw dataset (MEG session only) | 79 GB |
+| Preprocessed recordings | 21 GB |
+| Mean-pooled representations | 24 GB |
+| Channel-kept features | 83 GB |
+
+Extraction uses one GPU; a CPU works but is much slower. Analysis runs on CPU.
 
 ```bash
 git clone https://github.com/heewonseo7/UBM-shared-representational-geometry.git
 cd UBM-shared-representational-geometry
-command -v uv || { curl -LsSf https://astral.sh/uv/install.sh | sh; source ~/.local/bin/env; }
+curl -LsSf https://astral.sh/uv/install.sh | sh   # if uv is not installed
+uv sync                                           # exact versions from uv.lock
 
-cat >> ~/.bashrc <<'BASHRC'
-export UBM_STORAGE=$HOME/scratch/ubm-cross-modal
-export HF_HOME=$UBM_STORAGE/cache/huggingface
-export UV_CACHE_DIR=$UBM_STORAGE/cache/uv
-export UV_LINK_MODE=copy
-BASHRC
-source ~/.bashrc
-
-bash scripts/setup.sh
+cp .env.example .env    # then set UBM_STORAGE to a disk with enough space
+bash scripts/setup.sh   # installs, creates storage folders, offers to download data
 ```
 
-The variables go in `~/.bashrc` so Slurm jobs and notebooks see them. `setup.sh` runs
-`uv sync`, creates the storage directories and offers to download data; it is safe to re-run.
-Scratch is purged under CCV policy and is not a backup; everything there can be regenerated.
-
-## Data
-
-ds000117 version **2.0.0** (pinned in `configs/data.yaml`), stored as BIDS in
-`$UBM_STORAGE/data/raw/ds000117/`. Only the `ses-meg` session (simultaneous MEG + EEG),
-stimuli, empty-room recordings and root metadata are downloaded: ~79 GB in total, ~5 GB per
-subject.
-
-```bash
-uv run scripts/download.py --info            # sizes, source, free space
-uv run scripts/download.py --subjects 01 02  # selected subjects
-uv run scripts/download.py --all             # all subjects + empty-room
-uv run scripts/download.py --summary         # what is on disk
-```
-
-Downloads skip complete files, resume partial ones and verify hashes. Run the full download
-in `tmux` or `screen`; re-run the same command to resume.
-
-## Preprocessing
-
-Conventional preprocessing covers 16 subjects × 6 runs. Submit jobs from the repository root;
-logs go to `logs/`. Extra `key=value` arguments are config overrides.
-
-```bash
-sbatch scripts/preprocess.sbatch 01 1                   # one run (sub-01 run-01)
-sbatch scripts/preprocess_subject.sbatch 02             # all runs of one subject
-sbatch --array=1-16 scripts/preprocess_subject.sbatch   # all subjects
-```
-
-A run takes ~12–15 minutes and peaks at ~7 GB; a subject job takes ~1.5 hours. Subject jobs
-skip runs that already have a `*_provenance.json`, so to fix failed or missing runs, resubmit
-the subject (with e.g. `--time=04:00:00 --mem=24G` if it ran out of time or memory).
-
-Check progress and completeness:
-
-```bash
-squeue --me
-grep -h "FAILED\|all runs complete" logs/preprocess_sub_<jobid>_*.log
-ls $UBM_STORAGE/data/processed/conventional/sub-*/*_provenance.json | wc -l   # 96 when done
-```
-
-Each run's `*_provenance.json` records bad channels, rank, valid trial counts and
-`extra_triggers`: STI101 glitches (a trigger code passing through an intermediate value at
-stimulus onset or offset) that match no trial and are skipped; five runs of sub-02, 05 and 06
-have one each. `*_trials.tsv` holds per-trial flags. Outputs total ~20 GB.
-
-## Experiments
-
-UBM representations come from the raw recordings through the model's own preprocessing
-(`universal_brain.load_processor`: 200 Hz, 0.1–75 Hz, 50/60 Hz notches, per-channel robust
-scaling over the recording, ±20 clipping, recorded EEG reference), independent of the
-conventional pipeline. Parameters are in `configs/experiments.yaml`.
-
-```bash
-sbatch --array=1-16%2 scripts/extract.sbatch   # GPU: representations + conventional features
-sbatch --array=1-16 scripts/analyze.sbatch     # CPU: decoding, controls, RSA, CKA per subject
-sbatch --mem=96G -c 8 scripts/run_notebook.sbatch notebooks/05_validation.ipynb
-sbatch --mem=96G -c 8 scripts/run_notebook.sbatch notebooks/04_results.ipynb   # statistics, figures
-sbatch --mem=96G -c 8 scripts/run_notebook.sbatch notebooks/07_cka.ipynb       # CKA results
-```
-
-Both jobs skip finished outputs, so resubmitting resumes. Extraction takes ~20 minutes per subject.
-
-- **Models:** UBM Base, pretrained, and randomly initialized with seeds 0–2. The EEG and MEG
-  encoders of a model share its transformer and differ only in their input layers (a random
-  model is built once with both input layers so that its transformer is shared too).
-- **Representations:** windows of 0.5, 1, 2, 4 and 8 s from stimulus onset (`onset` of
-  `events.tsv`, which includes the 34 ms projector delay), cut from the input before encoding.
-  Tokens are averaged over channels and 0.5-s patches after the input embedding (layer 0) and
-  each of the 12 blocks (layers 1–12, before the final norm); register tokens are left out.
-  Stored per model and run in `$UBM_STORAGE/data/representations/ubm-base/`.
-- **Conventional features:** the conventional epochs (0–1 s), averaged in 20-ms bins per
-  sensor, bad EEG channels interpolated. EEG and MEG sensors share no coordinate space, so
-  conventional features are decoded within modality only (RSA compares them as RDMs).
-- **Trials:** paired-valid trials of the conventional preprocessing whose 8-s window fits in
-  the recording, the same for every model, window and modality.
-- **Decoding:** category (famous, unfamiliar, scrambled; chance 1/3) within subject, by
-  standardization and L2 logistic regression whose strength is chosen by inner folds of the
-  training data. Five outer folds, stratified and grouped by stimulus image (both
-  presentations, and EEG and MEG of a trial, are always in the same partition), are shared by
-  all models, layers, windows and modalities. Cross-modal decoders are applied unchanged
-  (`raw`) or after standardizing the test modality with its own training-fold statistics,
-  without labels (`aligned`).
-- **Fixed in advance:** the 1-s window (shorter than the 2.96–3.39 s onset asynchrony) and
-  layer 12 for experiments 1, 2, 4 and 6; all layers and windows are reported.
-- **Window length (5):** 4- and 8-s windows contain the next stimuli, which share the current
-  category on 48% of trials (immediate repetitions). Predictions are split by whether the next
-  stimulus has the same category; a gap that appears only for long windows is contamination.
-- **Motor control (6):** trials with one press at least 0.1 s after the 0.5-s pre-response
-  window, decoded from 0.5, 1 and 2-s windows on the same trials and folds; behaviour alone
-  (response time; response time and hand) is the reference. Windows are cut before encoding,
-  so attention cannot reach beyond them, but the native band-pass is a zero-phase FIR applied to
-  the whole recording: its 75-Hz edge spreads samples by 88 ms, its 0.1-Hz edge by ~16 s (33-s
-  filter), so every window carries a slow average of the surrounding activity. The next,
-  different image's category decoded from a trial's window measures that leakage.
-- **RSA (7):** correlation-distance RDMs, EEG against MEG by Spearman, for every pair of layers;
-  on the same trials, across the two presentations of each image, and against 200 shuffles of
-  the MEG items. Both presentations of an image are in one run, so slow drift shared by EEG
-  and MEG also aligns across presentations; a time-shifted pairing (each EEG item against the
-  MEG item of another image 1–5 places away in its run) keeps that drift but not the stimulus.
-- **Controls:** decoding with category labels shuffled across images (100 permutations, main
-  condition), next-stimulus decoding and the behaviour-only decoder (`controls`), and the
-  time-shifted RSA (`rsa_shifted`); validation checks in `notebooks/05_validation.ipynb`.
-- **Statistics:** subjects are the unit: one balanced accuracy, macro F1 or RSA value per
-  subject and condition, random seeds averaged within subject. Wilcoxon signed-rank tests with
-  Cohen's d_z, rank-biserial correlations and t-based 95% CIs; Holm correction within the
-  primary family (main window and layer, fixed in advance) and within each exploratory family.
-  RSA against decoding across layers: within-subject Spearman correlations tested over subjects.
-  Tables in `results/summary/` (`stats_primary.csv`, `stats_exploratory.csv`, `summary_*.csv`),
-  subject-level tables (`subject_*.csv`) and figures in `results/figures_final/`: six main figures
-  (within-modality decoding and pooling, cross-modality transfer, temporal controls,
-  representational geometry, RSA components, RSA and CKA side by side) and two supplementary (PDF, SVG, 600-dpi PNG; style
-  in `src/ubm_cross_modal/figures.mplstyle`), plus two compact extended-abstract figures in
-  `results/figures_report/` (functional generalization; RSA and CKA, the same figure as `fig6_rsa_cka`), plus
-  print-size versions: `fig1_functional_generalization_compact` (7.0 × 1.9 in) and
-  `fig2_rsa_cka_column` (one column, 3.3 in). The
-  figures are drawn from the saved tables alone:
-  `uv run python -m ubm_cross_modal.figures` redraws them in seconds. PNG and PDF copies are
-  committed in `figures/final/` and `figures/report/`, and the summary tables (without the CKA
-  tables) in `results_summary/`. `results/figures/archive/` keeps the earlier per-experiment
-  figures for reference.
-
-**Pretraining overlap:** `Ds000117` is in UBM's MEG pretraining corpus (`configs/meg.yaml` of
-`universal-brain`, extended set, not held out), and the released checkpoints were trained on
-the extended set, so the MEG recordings (not their labels) may have been seen in
-self-supervised pretraining; the EEG of ds000117 is not in the EEG corpus. The model card does
-not list the studies of the 61k-hour subset used for v0.1.
-
-## Notebooks
-
-Run a notebook as a job with `sbatch scripts/run_notebook.sbatch notebooks/02_preprocessing.ipynb`.
-To work interactively, use Open OnDemand or an interactive job with this kernel:
-
-```bash
-uv run python -m ipykernel install --user --name ubm-cross-modal
-```
-
-## Configuration and storage
-
-`configs/default.yaml` (paths, seed, W&B), `configs/data.yaml` (dataset, preprocessing) and
-`configs/experiments.yaml` (UBM, features, analysis) are merged with OmegaConf, then dotlist
-overrides. Preprocessing parameters are provisional.
-
-```python
-from ubm_cross_modal.config import load_config
-
-cfg = load_config(overrides=["preprocessing.sfreq=250", "seed=1"])
-```
-
-All paths derive from `paths.storage` (`$UBM_STORAGE`, or the repository root when unset) and
-can be overridden individually, e.g. `paths.raw=/elsewhere/raw`.
-
-```text
-$UBM_STORAGE/
-  data/raw/ds000117/                   BIDS dataset (read-only)
-  data/processed/conventional/sub-XX/  preprocessed recordings, epochs, trial tables, provenance
-  data/representations/                UBM representations, conventional features
-  checkpoints/                         model checkpoints
-  results/experiments/sub-XX/          per-subject predictions, RSA (parquet)
-  results/summary/                     summary tables, tests, subject-level tables
-  results/figures_final/               main and supplementary figures
-  results/figures_report/              two extended-abstract figures
-  results/runs/                        W&B runs
-  cache/                               Hugging Face and uv caches
-```
-
-UBM checkpoints download from the Hugging Face Hub on first use; weights are licensed
+`UBM_STORAGE` is the root for data, checkpoints and large outputs. If it is unset, the repository
+root is used. Scripts read it from the environment, so export it in your shell profile for Slurm
+jobs. UBM checkpoints download from the Hugging Face Hub on first use; the weights are licensed
 CC BY-NC 4.0.
 
-## Weights & Biases
+W&B logging is optional and runs offline by default (`wandb.mode` in `configs/default.yaml`). To log
+online, set `wandb.mode=online` and either put `WANDB_API_KEY` in `.env` or run `uv run wandb login`.
 
-Start a run with `tracking.init_wandb(cfg, name=..., group=...)` and log figures with
-`tracking.log_figure(run, key, fig)`. Runs are offline by default, written to
-`$UBM_STORAGE/results/runs/`; sync with
-`uv run wandb sync $UBM_STORAGE/results/runs/wandb/offline-run-*`. For `wandb.mode=online`,
-put `WANDB_API_KEY` in `.env` (see `.env.example`) or run `uv run wandb login`. Raw recordings
-and representations are never uploaded.
+## Reproducing Experiments
 
-## Development
+**From saved results (no dataset needed).** The figures, notebook tables and statistics in
+`results/` are tracked. Redrawing every figure from the tracked tables takes seconds:
 
 ```bash
-uv run pytest
-uv run ruff check . && uv run ruff format --check src tests scripts
+uv run python -m ubm_cross_modal.figures   # writes results/figures_final and results/figures_report
+uv run pytest && uv run ruff check .
 ```
+
+**Single subject.** Running one subject checks every per-subject stage (about 5 GB download):
+
+```bash
+uv run scripts/download.py --subjects 01                                     # 1. data
+uv run scripts/download.py --summary
+for run in 1 2 3 4 5 6; do uv run scripts/preprocess.py --subject 01 --run $run; done  # 2.
+uv run scripts/extract.py --subject 01                                       # 3. representations (GPU)
+uv run scripts/analyze.py --subject 01 --jobs 8                              # 4-5. decoding, RSA, CKA
+```
+
+**Full dataset with Slurm.** Submit from the repository root; logs go to `logs/`. The `#SBATCH`
+partitions (`batch`, `gpu`) may need to change for your cluster. Every job skips finished outputs,
+so resubmitting resumes.
+
+```bash
+uv run scripts/download.py --all                                      # 1. 79 GB
+sbatch --array=1-16 scripts/preprocess_subject.sbatch                 # 2. ~1.5 h per subject
+sbatch --array=1-16%2 scripts/extract.sbatch                          # 3. GPU, ~15-20 min per subject
+sbatch --array=1-16 scripts/analyze.sbatch                            # 4-5. decoding, RSA, CKA
+uv run scripts/channels.py --subject 01 --stage extract               #    channel-kept read-out (GPU)
+uv run scripts/channels.py --subject 01 --stage decode --jobs 16      #    then decode, per subject
+sbatch --mem=96G -c 8 scripts/run_notebook.sbatch notebooks/05_validation.ipynb   # 6. controls
+sbatch --mem=96G -c 8 scripts/run_notebook.sbatch notebooks/04_results.ipynb      # 6. statistics
+sbatch --mem=96G -c 8 scripts/run_notebook.sbatch notebooks/07_cka.ipynb          #    CKA statistics
+uv run python -m ubm_cross_modal.figures                              # 7. final figures
+```
+
+Notebooks 04, 05 and 07 aggregate whichever subjects have finished outputs, and they rewrite the
+tables in `results/summary/`. Running them on fewer subjects changes the tracked tables; restore
+them with `git checkout results/summary`.
+
+**Configuration.** Three YAML files are merged with OmegaConf, and any key can be overridden as
+`key=value` on a script's command line:
+
+- `configs/default.yaml`: storage paths, seed, W&B.
+- `configs/data.yaml`: dataset version, conventional preprocessing.
+- `configs/experiments.yaml`: models, windows, layers, folds, permutations, output paths.
+
+**Notebooks.** `01_dataset` and `02_preprocessing` need the raw data; `03_ubm_validation` and
+`06_pooling_pilot` also need the model. `04_results`, `05_validation` and `07_cka` need the
+per-subject outputs. All notebooks are committed with their outputs, so they can be read on GitHub
+without running anything.
+
+## Repository Structure
 
 ```text
-configs/             default.yaml, data.yaml, experiments.yaml
+configs/                 default.yaml, data.yaml, experiments.yaml
 src/ubm_cross_modal/
-  config.py          config loading and storage paths
-  tracking.py        W&B setup
-  data/              download, dataset loading, conventional preprocessing
-  representations.py UBM inputs, encoders and layer-wise pooling; conventional features
-  decoding.py        grouped folds, logistic regression, within/cross-modal predictions
-  rsa.py             RDMs, EEG/MEG RSA, controls
-  cka.py             debiased linear CKA, EEG/MEG CKA, controls
-  experiments.py     per-subject runs of the experiments, collection
-  stats.py           subject-level CIs, tests, effect sizes, correlations
-  figures.py         figures; figures.mplstyle holds the shared style
-scripts/             setup.sh, download.py, preprocess.py, extract.py, analyze.py, *.sbatch
-notebooks/           01_dataset, 02_preprocessing, 03_ubm_validation, 04_results, 05_validation,
-                     06_pooling_pilot, 07_cka
-tests/               pytest suite
-logs/                Slurm logs (git-ignored)
+  data/                  download, BIDS loading, conventional preprocessing
+  representations.py     UBM encoders, layer-wise pooling, conventional features
+  decoding.py            grouped folds, logistic regression, cross-modal transfer
+  rsa.py, cka.py         EEG–MEG geometry and controls
+  experiments.py         per-subject experiment runs
+  stats.py, figures.py   subject-level statistics and figures
+scripts/                 download, preprocess, extract, analyze, channels; *.sbatch for Slurm
+notebooks/               01_dataset … 07_cka: exploration, validation, results
+results/
+  README.md              detailed findings, statistics, limitations
+  summary/               summary, statistics and subject-level tables
+  figures_final/         main and supplementary figures (PDF, PNG)
+  figures_report/        report figures
+  figures_cka/           CKA figures
+tests/                   pytest suite
 ```
 
-## Status
+## References
 
-Implemented: environment, configuration, W&B setup, dataset download and loading, dataset
-exploration, conventional EEG/MEG preprocessing, UBM representation extraction, and the seven
-experiments (decoding, baselines, window and motor controls, RSA) with leakage and drift
-controls, validation, statistics and figures.
-
-CKA (`cka.py`, `notebooks/07_cka.ipynb`): debiased linear CKA between EEG and MEG on the same
-controls as RSA and a within-category control, with the time-shifted control for the main
-read-out; also for the channel-kept read-out (`cka_channels`, computed by `scripts/channels.py
---stage decode`).
+- Universal Brain Model: [facebookresearch/universal-brain](https://github.com/facebookresearch/universal-brain),
+  weights at [huggingface.co/facebook/universal-brain-base](https://huggingface.co/facebook/universal-brain-base).
+- Wakeman, D. G., & Henson, R. N. (2015). A multi-subject, multi-modal human neuroimaging dataset.
+  *Scientific Data*, 2, 150001. [doi:10.1038/sdata.2015.1](https://doi.org/10.1038/sdata.2015.1)
+- Kriegeskorte, N., Mur, M., & Bandettini, P. (2008). Representational similarity analysis:
+  connecting the branches of systems neuroscience. *Frontiers in Systems Neuroscience*, 2, 4.
+  [doi:10.3389/neuro.06.004.2008](https://doi.org/10.3389/neuro.06.004.2008)
+- Kornblith, S., Norouzi, M., Lee, H., & Hinton, G. (2019). Similarity of neural network
+  representations revisited. *ICML*.
+  [proceedings.mlr.press/v97/kornblith19a](https://proceedings.mlr.press/v97/kornblith19a.html)
+- Song, L., Smola, A., Gretton, A., Bedo, J., & Borgwardt, K. (2012). Feature selection via dependence
+  maximization. *JMLR*, 13, 1393–1434. [jmlr.org/papers/v13/song12a](https://jmlr.org/papers/v13/song12a.html)
+  (unbiased HSIC, used for debiased CKA)
