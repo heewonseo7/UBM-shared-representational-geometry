@@ -1,7 +1,6 @@
 # Investigating Shared Representational Geometry in a Universal Brain Foundation Model
 
-Aditi Borra & Heewon Seo
-Brown University | CPSY 1291
+Aditi Borra & Heewon Seo | CPSY 1291
 
 ![Python](https://img.shields.io/badge/python-3.12-3776AB?style=flat&logo=python&logoColor=white)
 ![uv](https://img.shields.io/badge/uv-0.10-DE5FE9?style=flat&logo=uv&logoColor=white)
