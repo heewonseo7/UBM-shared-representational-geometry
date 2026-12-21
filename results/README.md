@@ -581,6 +581,3 @@ Code: notebooks `03_ubm_validation`, `04_results` (statistics and figures), `05_
 `06_pooling_pilot` (`summary/pooling_pilot.csv`), `07_cka`; the channel-kept read-out is
 `scripts/channels.py` (`--stage extract` on GPU, `--stage decode` on CPU); configuration in
 `configs/experiments.yaml`.
-
-The `exp*_summary.csv` and `exp*_tests.csv` tables are from an earlier version of the results
-notebook and are kept unchanged; the `summary_*` and `stats_*` tables supersede them.
